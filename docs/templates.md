@@ -154,3 +154,6 @@ path: `$extends: ./templates/wizard.yml`. Write it as the bundled ones are writt
 
 In formulas over items that may lack a field, read it with `get value(item, "path")`, which gives
 null; `item.path` fails on an item without one.
+To read a key known only when the formula runs, such as the current state, the state machine
+declares `dig(map, key)!: if map = null then null else get value(map, key)` and writes
+`dig(states, current)`.
