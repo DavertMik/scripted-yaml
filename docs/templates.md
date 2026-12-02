@@ -152,7 +152,7 @@ path: `$extends: ./templates/wizard.yml`. Write it as the bundled ones are writt
 - formulas that read those parts; helpers go in `$functions`, so they do not show in the result;
 - no `$tests`: they would run in every file that extends it.
 
-In formulas over items that may lack a field, read it with `get value(item, "path")`, which gives
+In formulas over items that may lack a field, read it with `dig(item, "path")`, which gives
 null; `item.path` fails on an item without one.
 To read a key known only when the formula runs, such as the current state, write
 `dig(map, key)`, the built-in the state machine uses: `dig(states, current)`.

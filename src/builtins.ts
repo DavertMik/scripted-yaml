@@ -40,7 +40,7 @@ export class TextFunctions {
  * `dig(map, key)` is `get value(map, key)`: the value under a key known only when the formula runs.
  */
 export class MapFunctions {
-  private static readonly table = new Map<string, (...args: unknown[]) => unknown>([['dig', (map, key) => MapFunctions.feel('get value(map, key)', { map, key })]]);
+  private static readonly table = new Map<string, (...args: unknown[]) => unknown>([['dig', (map, key) => MapFunctions.dig(map, key)]]);
 
   static get names(): string[] {
     return [...MapFunctions.table.keys()];
@@ -50,9 +50,15 @@ export class MapFunctions {
     return MapFunctions.table.get(name);
   }
 
-  /** FEEL's own function computes the answer, so the alias gives exactly what it gives. */
-  private static feel(formula: string, context: Record<string, unknown>): unknown {
-    return evaluate(formula, context).value ?? null;
+  /**
+   * As FEEL's `get value`: the entry of a map under a text key, else null. The value itself is given,
+   * not a copy, so `list contains` and `=` still find it among the values it came from.
+   */
+  private static dig(map: unknown, key: unknown): unknown {
+    if (typeof key !== 'string' || typeof map !== 'object' || map === null || Array.isArray(map)) return null;
+    const prototype = Object.getPrototypeOf(map);
+    if (prototype !== Object.prototype && prototype !== null) return null;
+    return Object.hasOwn(map, key) ? ((map as Record<string, unknown>)[key] ?? null) : null;
   }
 }
 
