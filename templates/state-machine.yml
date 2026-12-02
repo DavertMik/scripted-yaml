@@ -30,10 +30,6 @@ $vars:
 states:
 on:
 
-$functions:
-  # The value under a key known only when the formula runs; null when the map is null, as Ruby's dig.
-  dig(map, key)!: if map = null then null else get value(map, key)
-
 # The state now, and the events it takes: a guarded event is null while its guard is false.
 current!: if vars.state = null then (get entries(states))[1].key else vars.state
 here!: dig(states, current)

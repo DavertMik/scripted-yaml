@@ -109,6 +109,7 @@ and removes none; it adds ten text functions, listed below. `docs/examples/` hol
 | Loops | `for item in list return item.price * item.qty`, `some item in list satisfies …`, `every …` |
 | Text functions | `starts with(text, "a")`, `string join(list, ", ")` |
 | Text functions the library adds | `trim`, `lowercase`, `uppercase`, `capitalize`, `slug`, `snakecase`, `kebabcase`, `camelcase`, `pascalcase`, `titlecase` |
+| Map function the library adds | `dig(map, key)`: `get value(map, key)`, for a key known only at run time |
 | Calls | `fileExists("a.yml")`, an imported function (3.7); always with brackets |
 | Named steps | `{ a: 1, b: a + 1 }.b` |
 

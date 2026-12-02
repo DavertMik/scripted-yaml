@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
-import { Builtins, TextFunctions } from '../src/builtins';
+import { Builtins, MapFunctions, TextFunctions } from '../src/builtins';
 import { LazyFormula } from '../src/lazy-formula';
 import { ScriptedYaml } from '../src/index';
 
@@ -24,7 +24,7 @@ describe('docs/functions.md', () => {
 
   test('lists every built-in function, and no other', () => {
     const listed = (name: string) => rows.some((row) => row.call.includes(`${name}(`));
-    const builtins = [...TextFunctions.names, ...shipped.filter((name) => Builtins.has(name))];
+    const builtins = [...TextFunctions.names, ...MapFunctions.names, ...shipped.filter((name) => Builtins.has(name))];
     expect(builtins.length).toBeGreaterThan(90);
     expect(builtins.filter((name) => !listed(name))).toEqual([]);
     const called = rows.flatMap((row) => LazyFormula.of(row.call).refs.filter((ref) => ref.call).map((ref) => ref.head));

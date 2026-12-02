@@ -72,7 +72,7 @@ some item in list satisfies item.price > 5  yes or no over a list (also: every)
 ```
 
 Text functions: `starts with(a, b)`, `string join(list, ", ")`, `string(number)`, `trim(a)`, `lowercase(a)`,
-`uppercase(a)`, `capitalize(a)`, `slug(a)`, `snakecase(a)`, `kebabcase(a)`, `camelcase(a)`, `pascalcase(a)`, `titlecase(a)`.
+`uppercase(a)`, `capitalize(a)`, `slug(a)`, `snakecase(a)`, `kebabcase(a)`, `camelcase(a)`, `pascalcase(a)`, `titlecase(a)`. A key known at run time: `dig(states, current)`.
 
 ## Mistakes
 
