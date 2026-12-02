@@ -182,6 +182,12 @@ A name in a formula is the path to what it names, spelled as in the file.
 - `key` and `key!` in the same map are a validation error.
 - A key that a formula refers to must be an identifier: `test_command`, not `test-command`.
 
+**`$any`** is a key of data, not a keyword: the entry of a map that stands for
+every key. The library keeps it in the result under `$any`, and a formula reads
+it with `get value(on, "$any")`, since a FEEL name cannot contain `$`. What
+"every key" means is for the reader of the map to say; the state machine
+template runs `on: { $any!: … }` on every move.
+
 ### 3.5 `$value`: a node that is a value
 
 A map with `$value` yields that value when referenced. Its other keys stay
@@ -422,7 +428,7 @@ A shape may carry three more entries when a family of files needs them:
 |---|---|
 | `key: name` | the field that identifies an item, for paths and `$extends`, when it is not `id` |
 | `with: { run: [command, path, line] }` | names the application supplies to a field when it computes it |
-| `rules:` | checks across the fields of one item, each `valid!` with a `message` |
+| `rules:` | checks across the fields of one item, each `valid!` with a `message`; `early: true` checks it at `validate` even where a field holds formulas inside, seen as null |
 
 **What is under a marker.** A marked value is the application's, so a schema
 does not look inside it, unless `markers` names its type. The value as written
@@ -515,7 +521,7 @@ stages:
 | `base` | in a formula | the inherited value, like `super` |
 
 - A key that matches nothing in the base is an error, never a new item.
-- A plain field directly under an item is an error with a hint; only `$replace` overwrites.
+- A plain field directly under an item is an error with a hint; only `$replace` overwrites. A field the base leaves empty is the exception: the patch fills it by writing it.
 - The position of a key in the patch means nothing. Order is said with `$before` and `$after`.
 - The library can print the resolved file, with a note on each changed line naming the file that changed it.
 
@@ -550,18 +556,16 @@ starts with `scripted-yaml/` names one of them, not a file beside this one:
 ```yaml
 $extends: scripted-yaml/state-machine
 
-$schema:
-  State: [draft, paid]
-
-$replace:
-  transitions:
-    - from: draft
-      on: pay
-      to: paid
+states:
+  draft:
+    pay: paid
+  paid:
 ```
 
 A template brings a schema and formulas and leaves empty the parts the file
-fills with `$replace`. There are three: `state-machine`, `navigation-ui` and
+fills. A plain key whose value in the base is empty (`states:`, `[]`, `{}`) is
+such a slot: the patch writes it as it is, with no `$replace`, and may write it
+as a formula or a marked key (`always!js:`). There are three: `state-machine`, `navigation-ui` and
 `forms`; the comment at the top of each says what a file writes and what it
 gets. A name that is not a template is an error that lists them.
 
@@ -646,7 +650,7 @@ All of it is synchronous. What it checks, in order:
 5. every name in a formula is a key of the file, a declared variable, a built-in, or a function the file defines or imports;
 6. the file fits its `$schema` or its `$dsl`;
 7. every target of an `$extends` patch exists in the base;
-8. every `rules:` entry of the schema holds, on each item where no field the rule reads is a `key!` formula, and the item has no `$when`. Text with `{{ }}` and a marked value are seen as written, as `resolve` sees a marked value. The other items are checked by `resolve`.
+8. every `rules:` entry of the schema holds, on each item where no field the rule reads is a `key!` formula, and the item has no `$when`. Text with `{{ }}` and a marked value are seen as written, as `resolve` sees a marked value. A rule with `early: true` is checked also where such a field holds a formula deeper inside, which it sees as null. The other items, and every item again with its formulas computed, are checked by `resolve`.
 
 A field the schema does not list is a warning. With `new ScriptedYaml({ strict: true })`,
 every warning is an error, and a file with one does not load.

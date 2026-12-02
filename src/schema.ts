@@ -33,6 +33,8 @@ export class Rule {
   constructor(
     source: string,
     readonly message: string,
+    /** `early: true`: `validate` checks the rule also on fields with formulas inside, seen as null. */
+    readonly early = false,
   ) {
     this.formula = new Formula(source);
   }
@@ -97,7 +99,7 @@ export class Shape {
   }
 
   private rule(data: Record<string, unknown>, at: Located, problems: Problems): void {
-    const rule = new Rule(String(data?.['valid!'] ?? ''), String(data?.message ?? 'a rule of the schema is broken'));
+    const rule = new Rule(String(data?.['valid!'] ?? ''), String(data?.message ?? 'a rule of the schema is broken'), data?.early === true);
     const label = this.name === '' ? 'the schema' : this.name;
     for (const error of rule.formula.errors) problems.error(at, `a rule of ${label}: ${error}`);
     for (const formula of rule.formula.formulas) {
@@ -182,8 +184,9 @@ export class Schema {
       const fields: Record<string, unknown> = {};
       const settled = rule.reads.every((name) => {
         const entry = map.get(name);
-        fields[name] = entry ? entry.value.toData() : null;
-        return !entry || entry.key.kind === 'marked' || (entry.key.kind === 'plain' && Schema.settled(entry.value));
+        fields[name] = entry ? Schema.written(entry.value) : null;
+        if (!entry || entry.key.kind === 'marked') return true;
+        return entry.key.kind === 'plain' && (Schema.settled(entry.value) || (rule.early && !(entry.value.expression instanceof Formula)));
       });
       if (!settled) continue;
       const failure = rule.failure(fields);
@@ -197,6 +200,24 @@ export class Schema {
     if (node instanceof ListNode) return node.items.every(Schema.settled);
     if (node instanceof MapNode) return node.entries.every((entry) => entry.key.kind === 'marked' || (entry.key.kind === 'plain' && Schema.settled(entry.value)));
     return true;
+  }
+
+  /**
+   * A value as a rule sees it when the file is written: a formula inside it is not known yet, so it is null,
+   * under its name without the `!`. `resolve` checks the rule again with every value computed.
+   */
+  private static written(node: Node): unknown {
+    if (node.expression instanceof Formula) return null;
+    if (node instanceof ListNode) return node.items.map(Schema.written);
+    if (!(node instanceof MapNode)) return node.toData();
+    const data: Record<string, unknown> = {};
+    for (const entry of node.entries) {
+      if (entry.key.keyword) continue;
+      if (entry.key.kind === 'formula') data[entry.name] = null;
+      else if (entry.key.kind === 'marked') data[entry.name] = entry.value.toData();
+      else data[entry.name] = Schema.written(entry.value);
+    }
+    return data;
   }
 
   private value(node: Node, field: Field, problems: Problems): void {

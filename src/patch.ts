@@ -84,6 +84,11 @@ export class Patch {
 
   private descend(entry: Entry, target: Node): void {
     if (entry.key.keyword) return this.problems.error(entry, `"${entry.key.raw}" cannot be used in a patch here`);
+    const slot = target instanceof MapNode ? target.get(entry.name) : undefined;
+    if (slot && Patch.empty(slot)) {
+      this.put(target as MapNode, entry);
+      return;
+    }
     const child = this.child(target, entry.name);
     if (!child) return this.problems.error(entry, `"${entry.name}" matches nothing in the base; a patch adds with $add, $before or $after`);
     if (entry.key.kind !== 'plain' || !(entry.value instanceof MapNode)) {
@@ -91,6 +96,16 @@ export class Patch {
     }
     if (child.entry && child.entry.key.kind !== 'plain') return this.problems.error(entry, `"${entry.name}" is a formula or a marked key in the base; change it with $replace`);
     this.change(entry.value, child);
+  }
+
+  /** A slot of the base: a plain key left empty (`states:`, `[]`, `{}`) for the patch to fill by writing it. */
+  private static empty(entry: Entry): boolean {
+    if (entry.key.kind !== 'plain') return false;
+    const value = entry.value;
+    if (value instanceof ScalarNode) return value.value === null;
+    if (value instanceof ListNode) return value.items.length === 0;
+    if (value instanceof MapNode) return value.entries.length === 0;
+    return false;
   }
 
   private replace(entry: Entry, target: Node): void {

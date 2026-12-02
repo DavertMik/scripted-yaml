@@ -19,8 +19,11 @@ export class Key {
     return this.marker === '' ? 'formula' : 'marked';
   }
 
+  /** `$any` is data, not a keyword: the entry of a map that stands for every key, as the map's reader decides. */
+  static readonly any = '$any';
+
   get keyword(): boolean {
-    return this.name.startsWith('$');
+    return this.name.startsWith('$') && this.name !== Key.any;
   }
 }
 

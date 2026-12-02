@@ -8,7 +8,7 @@ the formulas.
 $ scripted-yaml templates
 scripted-yaml/forms             Forms: fields with types, labels and tooltips, tabs, and the errors for the values entered.
 scripted-yaml/navigation-ui     Navigation: a menu with dropdowns, and from it the current page, the breadcrumbs and the sitemap.
-scripted-yaml/state-machine     A state machine: states, guarded transitions, effects. The application keeps the state and runs the effects.
+scripted-yaml/state-machine     A state machine: states, guarded events, effects. The application keeps the state and runs the effects.
 ```
 
 Each template is one YAML file in [`templates/`](../templates), written in the same language as
@@ -22,8 +22,9 @@ three parts matter:
 
 | In your file | What it does |
 |---|---|
-| `$replace:` | fills the parts the template leaves empty: `transitions`, `menu`, `fields` |
-| `$schema:` | is merged into the template's: a type of yours (`State: [...]`) takes the place of the template's, and your `optional: [...]` adds fields |
+| a part the template leaves empty | is written plainly: `states`, `menu`, `fields`. An empty value in the base (`states:`, `[]`, `{}`) is a slot the patch fills |
+| `$replace:` | overwrites a part the template fills itself, such as one of its formulas |
+| `$schema:` | is merged into the template's: a type of yours (`FieldType: [...]`) takes the place of the template's, and your `optional: [...]` adds fields |
 | `$vars:` | adds the variables your conditions read, and gives defaults |
 
 A key of your own goes under `$add`, and into `optional` of `$schema` so it is known:
@@ -32,20 +33,16 @@ A key of your own goes under `$add`, and into `optional` of `$schema` so it is k
 $extends: scripted-yaml/state-machine
 
 $schema:
-  State: [on, off]
   optional: [flips]
 
-$replace:
-  transitions:
-    - from: on
-      on: flip
-      to: off
-    - from: off
-      on: flip
-      to: on
+states:
+  on:
+    flip: off
+  off:
+    flip: on
 
 $add:
-  flips!: count(transitions)
+  flips!: count(get entries(states))
 ```
 
 A formula of the template is changed the same way as a field: `$replace: { error!: … }`.
@@ -57,28 +54,35 @@ effects. Example: [`examples/order-states.yml`](../examples/order-states.yml).
 
 | You write | |
 |---|---|
-| `$schema: { State: [...] }` | the states; a transition from or to any other is a validation error |
-| `$vars: { state: { default: … } }` | the first state, and whatever your guards read |
-| `transitions` | rows of `from`, `on`, `to`; `$if!` on a row is its guard |
-| `effects` | rows with a `name` and usually a marked `run!js:`; `$if!` says when, with `changed` and `next` |
+| `states` | each state, with the events it takes and the state each leads to: `pay: paid`. The first state is where the machine starts; a state with no events is final |
+| a guard | a formula in place of the target: `pay!: if vars.order.total > 0 then "paid" else null`. Null means the event is not allowed now |
+| `$functions` | the jobs your effects call, passed by the application: `sendReceipt(order):` |
+| `on` | per state, the job for entering it: `paid!: sendReceipt(vars.order)`; under `$any`, the job for every move: `$any!: audit(vars.order, vars.event)` |
+| `$vars` | whatever your guards read |
+
+Every target must be a state under `states`: a plain one is checked by `validate`, one a guard gives
+by `resolve`.
 
 | You pass | |
 |---|---|
-| `state` | the state now |
+| `functions` | the functions of `$functions` |
+| `state` | the state now; the first state when omitted |
 | `event` | what happened; without it the file only tells what may happen |
 
 | You get | |
 |---|---|
+| `current` | the state now |
 | `allowed` | the events the state takes now, guards applied |
 | `changed` | whether the event moves the machine |
 | `next` | the state after the event; the same state when it is refused |
-| `final` | no transition leaves `next` |
+| `final` | no event leaves `next` |
 | `error` | `"Cannot pay from draft"` when the event is refused, else null |
-| `effects` | the effects whose `$if!` held |
+| `effects` | when the machine moves: the job of `on` for `next`, then the one of `$any`. Dispatch them after storing `next` |
 
-Limits: a state passed in that is not in `State` is not an error, it gives `allowed: []`. When two
-rows match the same state and event, the first wins. An effect's `$if!` reads `next`, so it fires on
-entering a state; to tie it to one transition, add `match[1].on = "cancel"`.
+Limits: a state passed in that is not under `states` is not an error, it gives `allowed: []`. An
+effect is tied to the state entered, not to the event; to run something on one event only, give
+that event its own target state. A function you pass only builds a job: `resolve` calls it,
+so it must be synchronous and must not do the work itself.
 
 ## `scripted-yaml/navigation-ui`
 
@@ -144,8 +148,8 @@ a number) fails when computed: compare like with like.
 A template is an ordinary file, so a project can keep its own beside its files and extend it by
 path: `$extends: ./templates/wizard.yml`. Write it as the bundled ones are written:
 
-- a `$schema` that names the shapes, with an empty list for each type the file must give (`State: []`);
-- empty values for the parts the file fills (`transitions: []`), so the file fills them with `$replace`;
+- a `$schema` that names the shapes, with an empty list for each type the file must give (`FieldType: []`);
+- empty values for the parts the file fills (`states:`, `fields: []`), so the file writes them plainly;
 - formulas that read those parts; helpers go in `$functions`, so they do not show in the result;
 - no `$tests`: they would run in every file that extends it.
 

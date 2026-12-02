@@ -362,7 +362,7 @@ the formulas. `scripted-yaml templates` lists them; each is one readable file in
 
 | Template | You write | You get |
 |---|---|---|
-| `scripted-yaml/state-machine` | states, transitions with guards, effects | `allowed`, `next`, `changed`, `final`, `error`, the effects to run |
+| `scripted-yaml/state-machine` | states with their events, guards, effects | `allowed`, `next`, `changed`, `final`, `error`, the effects to run |
 | `scripted-yaml/navigation-ui` | a menu, with dropdowns up to three levels | `pages`, `active`, `current`, `breadcrumbs`, `sitemap` |
 | `scripted-yaml/forms` | fields with types, labels and tooltips, tabs, rules | `errors`, `valid`, `steps` (fields and error count per tab) |
 
@@ -373,64 +373,48 @@ The application keeps the current state, passes it in with the event, and runs t
 ```yaml
 $extends: scripted-yaml/state-machine
 
-$schema:
-  State: [draft, paid, shipped, delivered, cancelled, refunded]
-
 $vars:
-  state: { default: draft }
-  order: { about: "total, in_stock" }
+  order:
+    about: total, in_stock
 
-$replace:
-  # One row per rule. `$if!` is the guard: a row whose guard fails is not there.
-  transitions:
-    - from: draft
-      on: pay
-      to: paid
-      $if!: vars.order.total > 0
-    - from: draft
-      on: cancel
-      to: cancelled
-    - from: paid
-      on: ship
-      to: shipped
-      $if!: vars.order.in_stock
-    - from: paid
-      on: cancel
-      to: refunded
-    - from: shipped
-      on: deliver
-      to: delivered
-    - from: shipped
-      on: return
-      to: refunded
+# The application passes these; each returns the job to dispatch.
+$functions:
+  sendReceipt(order):
+  refundPayment(order):
+  audit(order, event):
 
-  # What the application does on a transition.
-  effects:
-    - name: receipt
-      run!js: sendReceipt(order)
-      $if!: changed and next = "paid"
-    - name: refund
-      run!js: refundPayment(order)
-      $if!: changed and next = "refunded"
-    - name: audit
-      run!js: audit(order, event)
-      $if!: changed
+# Each state lists the events it takes and where they lead.
+# A formula is a guard: null means "not now".
+states:
+  draft:
+    pay!: if vars.order.total > 0 then "paid" else null
+    cancel: cancelled
+  paid:
+    ship!: if vars.order.in_stock then "shipped" else null
+    cancel: refunded
+  shipped:
+    deliver: delivered
+    return: refunded
+  delivered:
+  cancelled:
+  refunded:
 
-$tests:
-  - { about: Paying a draft order, vars: { state: draft, event: pay, order: { total: 50, in_stock: true } }, expect: { next: paid, error: null, effects.name: [receipt, audit] } }
-  - { about: An empty order cannot be paid, vars: { state: draft, event: pay, order: { total: 0, in_stock: true } }, expect: { allowed: [cancel], next: draft, error: Cannot pay from draft, effects.name: [] } }
-  - { about: A delivered order is final, vars: { state: shipped, event: deliver, order: { total: 50, in_stock: true } }, expect: { next: delivered, final: true } }
+# The job to dispatch on entering a state; `$any` on every move.
+on:
+  paid!: sendReceipt(vars.order)
+  refunded!: refundPayment(vars.order)
+  $any!: audit(vars.order, vars.event)
 ```
 
-- **A transition is a row**: `from`, `on`, `to`. Its guard is `$if!`: a row whose guard fails is dropped, so `allowed` never offers it.
-- **`State` lists the states**: `to: shiped` is a validation error before anything runs:
-  `transitions[3].to  "shiped" is not one of: draft, paid, shipped, delivered, cancelled, refunded`.
-- **Effects are markers**: the file names what to run on a transition; the application's `js` function decides how.
+- **A state lists its events**: `pay: paid` moves from `draft` to `paid`. A state with no events is final.
+- **A guard is a formula** that gives the next state, or null while the event is not allowed, so `allowed` never offers it.
+- **Every target must be a state**: `deliver: delivred` is a validation error before anything runs.
+- **`on` says what to do on entering a state**, and `$any` on every move. The jobs come from declared functions: `$functions` lists them, and `validate` rejects a name it does not list. The application passes them to `resolve`; each returns a job, and the application dispatches the jobs in `effects` after it stores the new state.
 
 For a draft order of 50 and the event `pay`, the result holds `allowed: ['pay', 'cancel']`,
-`changed: true`, `next: 'paid'`, `final: false`, `error: null` and the effects `receipt` and `audit`.
-For an empty order `pay` is not allowed: `next` stays `draft`, `effects` is empty and `error` is
-"Cannot pay from draft".
+`changed: true`, `next: 'paid'`, `final: false`, `error: null` and the jobs returned by `sendReceipt`
+and `audit`. For an empty order `pay` is not allowed: `next` stays `draft`, `effects`
+is empty and `error` is "Cannot pay from draft".
 
 ### Navigation: a menu, its breadcrumbs and sitemap
 
