@@ -399,17 +399,17 @@ states:
   cancelled:
   refunded:
 
-# The job to dispatch on entering a state; `$any` on every move.
+# The job to dispatch on entering a state; `_` on every move.
 on:
   paid!: sendReceipt(vars.order)
   refunded!: refundPayment(vars.order)
-  $any!: audit(vars.order, vars.event)
+  _!: audit(vars.order, vars.event)
 ```
 
 - **A state lists its events**: `pay: paid` moves from `draft` to `paid`. A state with no events is final.
 - **A guard is a formula** that gives the next state, or null while the event is not allowed, so `allowed` never offers it.
-- **Every target must be a state**: `deliver: delivred` is a validation error before anything runs.
-- **`on` says what to do on entering a state**, and `$any` on every move. The jobs come from declared functions: `$functions` lists them, and `validate` rejects a name it does not list. The application passes them to `resolve`; each returns a job, and the application dispatches the jobs in `effects` after it stores the new state.
+- **Every target must be a state**: with `deliver: delivred`, `resolve` refuses the machine.
+- **`on` says what to do on entering a state**, and `_` on every move. The jobs come from declared functions: `$functions` lists them, and `validate` rejects a name it does not list. The application passes them to `resolve`; each returns a job, and the application dispatches the jobs in `effects` after it stores the new state.
 
 For a draft order of 50 and the event `pay`, the result holds `allowed: ['pay', 'cancel']`,
 `changed: true`, `next: 'paid'`, `final: false`, `error: null` and the jobs returned by `sendReceipt`

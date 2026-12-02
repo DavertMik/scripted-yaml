@@ -279,7 +279,7 @@ The result has the stages `install, lint, test, coverage`. Every change says wha
 `$replace` overwrites fields that exist; `$before` / `$after` add items to a list, beside one item,
 or text to a text field; `$add` adds entries to a map; `$remove` drops entries; `base` is the
 inherited value. A plain field in a patch is an error, and so is a key the base lacks; a field the base
-leaves empty (`states:`, `[]`, `{}`) is written plainly. `$extends: scripted-yaml/state-machine` (also
+leaves empty (`states:`, `[]`, `{}`) is written as it is. `$extends: scripted-yaml/state-machine` (also
 `navigation-ui`, `forms`) builds on a template: run `scripted-yaml templates`, read its top comment first.
 
 ## Checking a file

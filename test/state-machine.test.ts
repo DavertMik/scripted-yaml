@@ -58,8 +58,8 @@ describe('a state machine in a file', () => {
   test('what the README shows for a draft order of 50 and the event pay', async () => {
     const { states, on, ...result } = await new OrderMachine({ total: 50, in_stock: true }).look('pay');
     expect(Object.keys(states)).toEqual(['draft', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded']);
-    expect(Object.keys(on)).toEqual(['paid', 'refunded', '$any']);
-    expect(on.$any).toEqual(new Job('audit', { total: 50, in_stock: true }));
+    expect(Object.keys(on)).toEqual(['paid', 'refunded', '_']);
+    expect(on._).toEqual(new Job('audit', { total: 50, in_stock: true }));
     expect(result).toEqual({
       current: 'draft',
       here: { pay: 'paid', cancel: 'cancelled' },
@@ -133,12 +133,15 @@ describe('validation of a state machine', () => {
   const scripted = new ScriptedYaml();
   const problems = async (changed: string) => (await scripted.validateText(changed, { file: 'order-states.yml' })).map((problem) => `${problem.severity} ${problem}`);
 
-  test('an event that leads to a state that does not exist', async () => {
-    expect(await problems(text.replace('deliver: delivered', 'deliver: delivred'))).toEqual(['error scripted-yaml/state-machine:16  An event leads to a state that is not under states']);
+  test('an event that leads to a state that does not exist: resolve refuses the machine', async () => {
+    const changed = text.replace('deliver: delivered', 'deliver: delivred');
+    const document = await scripted.loadText(changed, { file: 'order-states.yml' });
+    expect(() => document.resolve({ vars: { order: { total: 50, in_stock: true } }, functions })).toThrow('An event leads to a state that is not under states');
   });
 
   test('a state without its events is final, not an error', async () => {
     const changed = text.replace('  shipped:\n    deliver: delivered\n    return: refunded\n', '  shipped:\n');
+    expect(changed).not.toBe(text);
     expect(await problems(changed)).toEqual([]);
   });
 

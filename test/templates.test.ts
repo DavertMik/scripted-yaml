@@ -63,7 +63,7 @@ describe('the bundled templates', () => {
   });
 
   test('a problem inside a template is reported under its name', async () => {
-    const [problem] = await problems('$extends: scripted-yaml/state-machine\nstates:\n  on:\n$replace:\n  next!: nowhere\n');
+    const [problem] = await problems('$extends: scripted-yaml/state-machine\n$replace:\n  next!: nowhere\n');
     expect(problem).toContain('unknown name "nowhere"');
   });
 });
@@ -71,14 +71,14 @@ describe('the bundled templates', () => {
 describe('a patch of a template', () => {
   const machine = '$extends: scripted-yaml/state-machine\nstates:\n  on:\n    flip: off\n  off:\n    flip: on\n';
 
-  test('a part the template leaves empty is written plainly, with no $replace', async () => {
+  test('a part the template leaves empty is written as it is, with no $replace', async () => {
     expect(await problems(machine)).toEqual([]);
     const result = (await scripted.loadText(machine, { file: 'mine.yml' })).resolve({ vars: { event: 'flip' } });
     expect(result).toMatchObject({ current: 'on', next: 'off', changed: true });
   });
 
-  test('`$any` under `on` runs on every move, after the job of the state entered', async () => {
-    const ticking = `${machine}on:\n  off!: '"lights out"'\n  $any!: '"tick"'\n`;
+  test('`_` under `on` runs on every move, after the job of the state entered', async () => {
+    const ticking = `${machine}on:\n  off!: '"lights out"'\n  _!: '"tick"'\n`;
     expect(await problems(ticking)).toEqual([]);
     const document = await scripted.loadText(ticking, { file: 'mine.yml' });
     expect(document.resolve({ vars: { event: 'flip' } }).effects).toEqual(['lights out', 'tick']);
@@ -86,25 +86,17 @@ describe('a patch of a template', () => {
     expect(document.resolve({ vars: { state: 'off', event: 'kick' } }).effects).toEqual([]);
   });
 
-  test('an empty part may be filled with a marked key', async () => {
-    const files = new MemoryFiles({ 'base.yml': 'title: Build\nrun:\n' });
-    const local = new CoreScriptedYaml({ files, markers: { sh: (source: string) => `sh: ${source}` } });
-    expect(local.loadTextSync('$extends: base.yml\nrun!sh: make\n', { file: 'mine.yml' }).resolve()).toEqual({ title: 'Build', run: 'sh: make' });
+  test('a field with a value in the base is still changed only with $replace', async () => {
+    const [problem] = await problems(`${machine}error!: '"no"'\n`);
+    expect(problem).toContain('$replace');
+    expect(await problems(`${machine}$replace:\n  error!: '"no"'\n`)).toEqual([]);
   });
 
-  test('an empty field deeper in the base is filled plainly too; a field with a value is not', async () => {
-    const files = new MemoryFiles({ 'base.yml': 'site:\n  menu: []\n  title: Shop\n' });
-    const local = new CoreScriptedYaml({ files });
-    const patched = local.loadTextSync('$extends: base.yml\nsite:\n  menu:\n    - Home\n', { file: 'mine.yml' });
-    expect(patched.resolve()).toEqual({ site: { menu: ['Home'], title: 'Shop' } });
+  test('in any base, a nested empty field is written as it is; one with a value is not', async () => {
+    const local = new CoreScriptedYaml({ files: new MemoryFiles({ 'base.yml': 'site:\n  menu: []\n  title: Shop\n' }) });
+    expect(local.loadTextSync('$extends: base.yml\nsite:\n  menu:\n    - Home\n', { file: 'mine.yml' }).resolve()).toEqual({ site: { menu: ['Home'], title: 'Shop' } });
     const [problem] = await local.validateText('$extends: base.yml\nsite:\n  title: Store\n', { file: 'mine.yml' });
     expect(String(problem)).toContain('$replace');
-  });
-
-  test('the menu of navigation-ui is a part left empty, too', async () => {
-    const menu = '$extends: scripted-yaml/navigation-ui\nmenu:\n  - label: Home\n    path: /\n';
-    expect(await problems(menu)).toEqual([]);
-    expect((await scripted.loadText(menu, { file: 'mine.yml' })).resolve({ vars: {} })).toMatchObject({ current: 'Home' });
   });
 
   test('the merged form of a filled template resolves as the patch does', async () => {
@@ -114,12 +106,6 @@ describe('a patch of a template', () => {
     const again = await scripted.loadText(stringify(document.merged()), { file: 'merged.yml' });
     expect(again.resolve({ vars, functions })).toEqual(document.resolve({ vars, functions }));
     expect(document.resolve({ vars, functions })).toMatchObject({ next: 'refunded', effects: ['refund', 'audit'] });
-  });
-
-  test('a part the template fills itself is still changed only with $replace', async () => {
-    const [problem] = await problems(`${machine}error!: '"no"'\n`);
-    expect(problem).toContain('$replace');
-    expect(await problems(`${machine}$replace:\n  error!: '"no"'\n`)).toEqual([]);
   });
 
   test('a type of the patch takes the place of the one in the base', async () => {

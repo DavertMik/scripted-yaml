@@ -22,7 +22,7 @@ three parts matter:
 
 | In your file | What it does |
 |---|---|
-| a part the template leaves empty | is written plainly: `states`, `menu`, `fields`. An empty value in the base (`states:`, `[]`, `{}`) is a slot the patch fills |
+| a part the template leaves empty | is written as it is: `states`, `on`, `menu`, `fields`. A key that is empty in the base (`states:`, `[]`, `{}`) needs no `$replace` |
 | `$replace:` | overwrites a part the template fills itself, such as one of its formulas |
 | `$schema:` | is merged into the template's: a type of yours (`FieldType: [...]`) takes the place of the template's, and your `optional: [...]` adds fields |
 | `$vars:` | adds the variables your conditions read, and gives defaults |
@@ -57,11 +57,10 @@ effects. Example: [`examples/order-states.yml`](../examples/order-states.yml).
 | `states` | each state, with the events it takes and the state each leads to: `pay: paid`. The first state is where the machine starts; a state with no events is final |
 | a guard | a formula in place of the target: `pay!: if vars.order.total > 0 then "paid" else null`. Null means the event is not allowed now |
 | `$functions` | the jobs your effects call, passed by the application: `sendReceipt(order):` |
-| `on` | per state, the job for entering it: `paid!: sendReceipt(vars.order)`; under `$any`, the job for every move: `$any!: audit(vars.order, vars.event)` |
+| `on` | per state, the job for entering it: `paid!: sendReceipt(vars.order)`; under `_`, the job for every move: `_!: audit(vars.order, vars.event)` |
 | `$vars` | whatever your guards read |
 
-Every target must be a state under `states`: a plain one is checked by `validate`, one a guard gives
-by `resolve`.
+Every target must be a state under `states`; `resolve` refuses a machine where one is not.
 
 | You pass | |
 |---|---|
@@ -77,7 +76,7 @@ by `resolve`.
 | `next` | the state after the event; the same state when it is refused |
 | `final` | no event leaves `next` |
 | `error` | `"Cannot pay from draft"` when the event is refused, else null |
-| `effects` | when the machine moves: the job of `on` for `next`, then the one of `$any`. Dispatch them after storing `next` |
+| `effects` | when the machine moves: the job of `on` for `next`, then the one of `_`. Dispatch them after storing `next` |
 
 Limits: a state passed in that is not under `states` is not an error, it gives `allowed: []`. An
 effect is tied to the state entered, not to the event; to run something on one event only, give
@@ -149,7 +148,7 @@ A template is an ordinary file, so a project can keep its own beside its files a
 path: `$extends: ./templates/wizard.yml`. Write it as the bundled ones are written:
 
 - a `$schema` that names the shapes, with an empty list for each type the file must give (`FieldType: []`);
-- empty values for the parts the file fills (`states:`, `fields: []`), so the file writes them plainly;
+- empty values for the parts the file fills (`states:`, `fields: []`), so the file writes them as they are;
 - formulas that read those parts; helpers go in `$functions`, so they do not show in the result;
 - no `$tests`: they would run in every file that extends it.
 

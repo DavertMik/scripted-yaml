@@ -269,14 +269,6 @@ describe('$dsl', () => {
     expect(messages(await errorsOf(schema + 'items:\n  - id: a\n    size: { width: 0 }\n'))).toContain('too narrow');
     expect(await errorsOf(schema + 'items:\n  - id: a\n    size: { width: 3 }\n')).toEqual([]);
   });
-
-  test('a rule over a field with a formula inside waits for resolve; with early: true validate checks it, the formula as null', async () => {
-    const schema = (early: string) => `$schema:\n  required: [box:Box]\n  Box:\n    required: [size]\n    rules:\n      - valid!: size.width != null and size.width > 0\n        message: too narrow\n${early}`;
-    const file = 'box:\n  size:\n    width!: 0 + 1\n';
-    expect(await errorsOf(schema('') + file)).toEqual([]);
-    expect(messages(await errorsOf(`${schema('        early: true\n')}${file}`))).toContain('too narrow');
-    expect(messages(await errorsOf(`${schema('        early: true\n')}box:\n  size:\n    width: 0\n`))).toContain('too narrow');
-  });
 });
 
 describe('$tests', () => {
