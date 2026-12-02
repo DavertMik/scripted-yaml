@@ -3,6 +3,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stringify } from 'yaml';
+import { MemoryFiles, ScriptedYaml as CoreScriptedYaml } from '../src/core';
 import { ScriptedYaml } from '../src/index';
 import { Templates } from '../src/templates';
 
@@ -66,23 +68,56 @@ describe('the bundled templates', () => {
   });
 });
 
-describe('$schema in a patch', () => {
-  const base = '$extends: scripted-yaml/state-machine\n$schema:\n  State: [on, off]\n';
+describe('a patch of a template', () => {
+  const machine = '$extends: scripted-yaml/state-machine\nstates:\n  on:\n    flip: off\n  off:\n    flip: on\n';
 
-  test('a type of the patch takes the place of the one in the base', async () => {
-    expect(await problems(`${base}$replace:\n  transitions:\n    - { from: on, on: flip, to: off }\n`)).toEqual([]);
-    expect(await problems(`${base}$replace:\n  transitions:\n    - { from: on, on: flip, to: of }\n`)).toEqual(['error mine.yml:6  transitions[1].to  "of" is not one of: on, off']);
+  test('a part the template leaves empty is written as it is, with no $replace', async () => {
+    expect(await problems(machine)).toEqual([]);
+    const result = (await scripted.loadText(machine, { file: 'mine.yml' })).resolve({ vars: { event: 'flip' } });
+    expect(result).toMatchObject({ current: 'on', next: 'off', changed: true });
   });
 
-  test('without the states, no transition fits', async () => {
-    const [problem] = await problems('$extends: scripted-yaml/state-machine\n$replace:\n  transitions:\n    - { from: on, on: flip, to: off }\n');
-    expect(problem).toContain('"on" is not one of');
+  test('`_` under `on` runs on every move, after the job of the state entered', async () => {
+    const ticking = `${machine}on:\n  off!: '"lights out"'\n  _!: '"tick"'\n`;
+    expect(await problems(ticking)).toEqual([]);
+    const document = await scripted.loadText(ticking, { file: 'mine.yml' });
+    expect(document.resolve({ vars: { event: 'flip' } }).effects).toEqual(['lights out', 'tick']);
+    expect(document.resolve({ vars: { state: 'off', event: 'flip' } }).effects).toEqual(['tick']);
+    expect(document.resolve({ vars: { state: 'off', event: 'kick' } }).effects).toEqual([]);
+  });
+
+  test('a field with a value in the base is still changed only with $replace', async () => {
+    const [problem] = await problems(`${machine}error!: '"no"'\n`);
+    expect(problem).toContain('$replace');
+    expect(await problems(`${machine}$replace:\n  error!: '"no"'\n`)).toEqual([]);
+  });
+
+  test('in any base, a nested empty field is written as it is; one with a value is not', async () => {
+    const local = new CoreScriptedYaml({ files: new MemoryFiles({ 'base.yml': 'site:\n  menu: []\n  title: Shop\n' }) });
+    expect(local.loadTextSync('$extends: base.yml\nsite:\n  menu:\n    - Home\n', { file: 'mine.yml' }).resolve()).toEqual({ site: { menu: ['Home'], title: 'Shop' } });
+    const [problem] = await local.validateText('$extends: base.yml\nsite:\n  title: Store\n', { file: 'mine.yml' });
+    expect(String(problem)).toContain('$replace');
+  });
+
+  test('the merged form of a filled template resolves as the patch does', async () => {
+    const document = await scripted.load(example('order-states.yml'));
+    const vars = { state: 'paid', event: 'cancel', order: { total: 50, in_stock: true } };
+    const functions = { sendReceipt: () => 'receipt', refundPayment: () => 'refund', audit: () => 'audit' };
+    const again = await scripted.loadText(stringify(document.merged()), { file: 'merged.yml' });
+    expect(again.resolve({ vars, functions })).toEqual(document.resolve({ vars, functions }));
+    expect(document.resolve({ vars, functions })).toMatchObject({ next: 'refunded', effects: ['refund', 'audit'] });
+  });
+
+  test('a type of the patch takes the place of the one in the base', async () => {
+    const form = '$extends: scripted-yaml/forms\n$schema:\n  FieldType: [text, color]\nfields:\n  - name: tint\n    type: color\n';
+    expect(await problems(form)).toEqual([]);
+    expect(await problems(form.replace('type: color', 'type: colour'))).toEqual(['error mine.yml:6  fields.tint.type  "colour" is not one of: text, color']);
   });
 
   test('`optional` of the patch adds to the fields of the base: a key of your own is then known', async () => {
-    const own = `${base}$add:\n  flips!: count(transitions)\n`;
-    expect(await problems(own)).toEqual(['warning mine.yml:5  flips!  "flips" is not a field of the schema']);
-    expect(await problems(own.replace('  State: [on, off]\n', '  State: [on, off]\n  optional: [flips]\n'))).toEqual([]);
+    const own = `${machine}$add:\n  flips!: count(get entries(states))\n`;
+    expect(await problems(own)).toEqual(['warning mine.yml:8  flips!  "flips" is not a field of the schema']);
+    expect(await problems(own.replace('$add:', '$schema:\n  optional: [flips]\n$add:'))).toEqual([]);
   });
 });
 

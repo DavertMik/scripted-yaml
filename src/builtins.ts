@@ -35,19 +35,47 @@ export class TextFunctions {
   }
 }
 
-/** Tells whether a name is a built-in function: one FEEL ships, or one of `TextFunctions`. `feelin` does not export its list, so it is asked. */
+/**
+ * The map functions scripted-yaml adds to FEEL's, each a one-word name for one of FEEL's own.
+ * `dig(map, key)` is `get value(map, key)`: the value under a key known only when the formula runs.
+ */
+export class MapFunctions {
+  private static readonly table = new Map<string, (...args: unknown[]) => unknown>([['dig', (map, key) => MapFunctions.dig(map, key)]]);
+
+  static get names(): string[] {
+    return [...MapFunctions.table.keys()];
+  }
+
+  static get(name: string): ((...args: unknown[]) => unknown) | undefined {
+    return MapFunctions.table.get(name);
+  }
+
+  /**
+   * As FEEL's `get value`: the entry of a map under a text key, else null. The value itself is given,
+   * not a copy, so `list contains` and `=` still find it among the values it came from.
+   */
+  private static dig(map: unknown, key: unknown): unknown {
+    if (typeof key !== 'string' || typeof map !== 'object' || map === null || Array.isArray(map)) return null;
+    const prototype = Object.getPrototypeOf(map);
+    if (prototype !== Object.prototype && prototype !== null) return null;
+    return Object.hasOwn(map, key) ? ((map as Record<string, unknown>)[key] ?? null) : null;
+  }
+}
+
+/** Tells whether a name is a built-in function: one FEEL ships, or one of `TextFunctions` and `MapFunctions`. `feelin` does not export its list, so it is asked. */
 export class Builtins {
   private static readonly known = new Map<string, boolean>();
 
   static has(name: string): boolean {
     let known = Builtins.known.get(name);
-    if (known === undefined) Builtins.known.set(name, (known = TextFunctions.get(name) !== undefined || Builtins.ask(name)));
+    if (known === undefined) Builtins.known.set(name, (known = Builtins.own(name) !== undefined || Builtins.ask(name)));
     return known;
   }
 
   /** Why a function or an import may not have this name. */
   static taken(what: string, name: string): string {
-    const advice = TextFunctions.get(name) ? `remove it and call ${name}(text), which is built in, or give it another name` : 'give it another name';
+    const params = TextFunctions.get(name) ? 'text' : MapFunctions.get(name) ? 'map, key' : undefined;
+    const advice = params ? `remove it and call ${name}(${params}), which is built in, or give it another name` : 'give it another name';
     return `the ${what} "${name}" has the name of a built-in function; ${advice}`;
   }
 
@@ -58,8 +86,13 @@ export class Builtins {
 
   /** Puts into a context for `feelin` the function behind a built-in name that FEEL itself does not ship. */
   static provide(context: Record<string, unknown>, name: string): void {
-    const own = TextFunctions.get(name);
+    const own = Builtins.own(name);
     if (own) context[name] = own;
+  }
+
+  /** A function scripted-yaml adds to FEEL's: a one-word text or map function. */
+  private static own(name: string): ((...args: never[]) => unknown) | undefined {
+    return TextFunctions.get(name) ?? MapFunctions.get(name);
   }
 
   /** Calls `name()` with nothing: `feelin` warns NO_FUNCTION_FOUND for a name it does not ship. */

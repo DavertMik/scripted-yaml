@@ -10,8 +10,8 @@ classes:
   cleric:   { hp_per_level: 7,  sp_per_level: 5, magic: personality }
   sorcerer: { hp_per_level: 5,  sp_per_level: 6, magic: intellect }
 
-# The row of `classes` for this hero: `get value` looks a key up by a name held in a variable.
-hero_class!: get value(classes, vars.hero.class)
+# The row of `classes` for this hero: `dig` looks a key up by a name held in a variable.
+hero_class!: dig(classes, vars.hero.class)
 
 $functions:
   from_gear(wanted)!: sum(append(vars.gear[stat = wanted].amount, 0))

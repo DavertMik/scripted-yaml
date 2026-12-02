@@ -57,7 +57,7 @@ In this order, each only as far as the code needs:
 1. **`$vars`**: only the inputs the rules read. Pass the object the code already has
    (`account`), not one variable per field. No variable for a constant: a constant is a key.
 2. **Tables**: values repeated per case (`if plan === 'team' …`) become one map of rows and one
-   lookup: `plan!: get value(plans, vars.account.plan)`.
+   lookup: `plan!: dig(plans, vars.account.plan)`.
 3. **Keys**: one key per step of the old code, named as the code names it, in `snake_case`. A
    variable the code overwrites step by step becomes one key per step, the last reading the others.
    A key the code reads is a plain key: a map with `$value` comes back from `resolve` as a map.
@@ -149,7 +149,7 @@ plans:
   team:     { per_seat: 12, included: 5 }
   business: { per_seat: 20, included: 10 }
 
-plan!: get value(plans, vars.account.plan)
+plan!: dig(plans, vars.account.plan)
 paid_seats!: max(0, vars.account.seats - plan.included)
 months!: if vars.account.yearly then 12 else 1
 

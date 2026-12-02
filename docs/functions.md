@@ -5,7 +5,7 @@ one the file defines or declares under `$functions`, or imports with `$import` (
 
 Two kinds are built in:
 
-- **One-word functions** that scripted-yaml adds: `slug`, `snakecase`, `trim`. Prefer these.
+- **One-word functions** that scripted-yaml adds: `slug`, `snakecase`, `trim`, `dig`. Prefer these.
 - **FEEL's own functions**, which come with the `feelin` package. Many have names of two or more
   words, written with spaces: `starts with(a, b)`, `string join(list, ", ")`. The spaces are part
   of the name.
@@ -110,10 +110,15 @@ Positions start at 1. `sum`, `min`, `max` and `mean` of an empty list are null.
 
 ## Maps
 
-FEEL calls a map a context.
+FEEL calls a map a context. `dig(map, key)` is the one-word name of `get value(map, key)`: the value
+under a key known only when the formula runs, `dig(states, current)`. Both give null for a key that
+is not there, or for a map that is null.
 
 | Call | Result |
 |---|---|
+| `dig({ free: 0, team: 12 }, "team")` | `12` |
+| `dig({ free: 0, team: 12 }, "gold")` | `null` |
+| `dig(null, "team")` | `null` |
 | `get value({ free: 0, team: 12 }, "team")` | `12` |
 | `get entries({ free: 0, team: 12 })` | `[{"key":"free","value":0},{"key":"team","value":12}]` |
 | `context([{ key: "a", value: 1 }, { key: "b", value: 2 }])` | `{"a":1,"b":2}` |

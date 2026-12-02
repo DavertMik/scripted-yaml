@@ -109,6 +109,7 @@ and removes none; it adds ten text functions, listed below. `docs/examples/` hol
 | Loops | `for item in list return item.price * item.qty`, `some item in list satisfies …`, `every …` |
 | Text functions | `starts with(text, "a")`, `string join(list, ", ")` |
 | Text functions the library adds | `trim`, `lowercase`, `uppercase`, `capitalize`, `slug`, `snakecase`, `kebabcase`, `camelcase`, `pascalcase`, `titlecase` |
+| Map function the library adds | `dig(map, key)`: `get value(map, key)`, for a key known only at run time |
 | Calls | `fileExists("a.yml")`, an imported function (3.7); always with brackets |
 | Named steps | `{ a: 1, b: a + 1 }.b` |
 
@@ -515,7 +516,7 @@ stages:
 | `base` | in a formula | the inherited value, like `super` |
 
 - A key that matches nothing in the base is an error, never a new item.
-- A plain field directly under an item is an error with a hint; only `$replace` overwrites.
+- A plain field directly under an item is an error with a hint; only `$replace` overwrites. A field the base leaves empty is the exception: the patch writes it as it is.
 - The position of a key in the patch means nothing. Order is said with `$before` and `$after`.
 - The library can print the resolved file, with a note on each changed line naming the file that changed it.
 
@@ -550,18 +551,15 @@ starts with `scripted-yaml/` names one of them, not a file beside this one:
 ```yaml
 $extends: scripted-yaml/state-machine
 
-$schema:
-  State: [draft, paid]
-
-$replace:
-  transitions:
-    - from: draft
-      on: pay
-      to: paid
+states:
+  draft:
+    pay: paid
+  paid:
 ```
 
 A template brings a schema and formulas and leaves empty the parts the file
-fills with `$replace`. There are three: `state-machine`, `navigation-ui` and
+fills. A plain key whose value in the base is empty (`states:`, `[]`, `{}`) is
+written in the patch as it is, with no `$replace`, plain, as a formula or marked. There are three: `state-machine`, `navigation-ui` and
 `forms`; the comment at the top of each says what a file writes and what it
 gets. A name that is not a template is an error that lists them.
 

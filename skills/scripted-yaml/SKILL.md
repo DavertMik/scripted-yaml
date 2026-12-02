@@ -72,7 +72,7 @@ some item in list satisfies item.price > 5  yes or no over a list (also: every)
 ```
 
 Text functions: `starts with(a, b)`, `string join(list, ", ")`, `string(number)`, `trim(a)`, `lowercase(a)`,
-`uppercase(a)`, `capitalize(a)`, `slug(a)`, `snakecase(a)`, `kebabcase(a)`, `camelcase(a)`, `pascalcase(a)`, `titlecase(a)`.
+`uppercase(a)`, `capitalize(a)`, `slug(a)`, `snakecase(a)`, `kebabcase(a)`, `camelcase(a)`, `pascalcase(a)`, `titlecase(a)`. A key known at run time: `dig(states, current)`.
 
 ## Mistakes
 
@@ -278,9 +278,9 @@ stages:
 The result has the stages `install, lint, test, coverage`. Every change says what it does:
 `$replace` overwrites fields that exist; `$before` / `$after` add items to a list, beside one item,
 or text to a text field; `$add` adds entries to a map; `$remove` drops entries; `base` is the
-inherited value. A plain field in a patch is an error, and so is a key the base does not have.
-`$extends: scripted-yaml/state-machine` (also `navigation-ui`, `forms`) builds on a template of the
-package: run `scripted-yaml templates`, and read the comment at the top of the template first.
+inherited value. A plain field in a patch is an error, and so is a key the base lacks; a field the base
+leaves empty (`states:`, `[]`, `{}`) is written as it is. `$extends: scripted-yaml/state-machine` (also
+`navigation-ui`, `forms`) builds on a template: run `scripted-yaml templates`, read its top comment first.
 
 ## Checking a file
 
