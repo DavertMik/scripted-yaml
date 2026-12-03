@@ -44,58 +44,60 @@ class OrderMachine {
   async send(event: string): Promise<string> {
     const result = await this.look(event);
     if (result.error !== null) throw new Error(result.error);
-    this.state = result.next;
+    this.state = result.to;
     for (const job of result.effects as Job[]) this.ran.push(job.name);
     return this.state;
   }
 }
 
 describe('a state machine in a file', () => {
+  const order = { total: 50, in_stock: true };
+
   test('the file has no problems', async () => {
     expect(await new ScriptedYaml().validate(path)).toEqual([]);
   });
 
   test('what the README shows for a draft order of 50 and the event pay', async () => {
-    const { states, on, ...result } = await new OrderMachine({ total: 50, in_stock: true }).look('pay');
-    expect(Object.keys(states)).toEqual(['draft', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded']);
-    expect(Object.keys(on)).toEqual(['paid', 'refunded', '_']);
-    expect(on._).toEqual(new Job('audit', { total: 50, in_stock: true }));
-    expect(result).toEqual({
-      current: 'draft',
-      here: { pay: 'paid', cancel: 'cancelled' },
+    const result = await new OrderMachine(order).look('pay');
+    expect(result.states).toEqual(['draft', 'paid', 'shipped', 'delivered', 'cancelled', 'refunded']);
+    expect(Object.keys(result.events)).toEqual(['pay', 'ship', 'deliver', 'cancel', 'return', '_any']);
+    expect(result).toMatchObject({
+      event: 'pay',
+      from: 'draft',
+      to: 'paid',
+      moved: true,
       allowed: ['pay', 'cancel'],
-      changed: true,
-      next: 'paid',
       final: false,
-      effects: [new Job('sendReceipt', { total: 50, in_stock: true }), new Job('audit', { total: 50, in_stock: true })],
+      effects: [new Job('audit', order), new Job('sendReceipt', order)],
       error: null,
     });
   });
 
   test('without a state the machine is in its first one', async () => {
-    const result = (await new ScriptedYaml().load(path)).resolve({ vars: { order: { total: 50, in_stock: true } }, functions });
-    expect(result).toMatchObject({ current: 'draft', allowed: ['pay', 'cancel'] });
+    const result = (await new ScriptedYaml().load(path)).resolve({ vars: { order }, functions });
+    expect(result).toMatchObject({ from: 'draft', to: 'draft', allowed: ['pay', 'cancel'] });
   });
 
-  test('an order walks from draft to delivered, and the effects of each step are handed over', async () => {
-    const machine = new OrderMachine({ total: 50, in_stock: true });
+  test('an order walks from draft to delivered, and the jobs of each step are handed over', async () => {
+    const machine = new OrderMachine(order);
     expect(await machine.send('pay')).toBe('paid');
     expect(await machine.send('ship')).toBe('shipped');
     expect(await machine.send('deliver')).toBe('delivered');
-    expect(machine.ran).toEqual(['sendReceipt', 'audit', 'audit', 'audit']);
+    expect(machine.ran).toEqual(['audit', 'sendReceipt', 'audit', 'audit']);
     const end = await machine.look();
     expect(end.final).toBe(true);
     expect(end.allowed).toEqual([]);
   });
 
   test('an event the state does not take is refused: the state stays and nothing runs', async () => {
-    const machine = new OrderMachine({ total: 50, in_stock: true });
+    const machine = new OrderMachine(order);
     await expect(machine.send('ship')).rejects.toThrow('Cannot ship from draft');
+    await expect(machine.send('teleport')).rejects.toThrow('Cannot teleport from draft');
     expect(machine.state).toBe('draft');
     expect(machine.ran).toEqual([]);
   });
 
-  test('a guard removes a transition: an empty order cannot be paid, a paid one out of stock cannot ship', async () => {
+  test('a guard removes an event: an empty order cannot be paid, a paid one out of stock cannot ship', async () => {
     const empty = new OrderMachine({ total: 0, in_stock: true });
     expect((await empty.look()).allowed).toEqual(['cancel']);
     await expect(empty.send('pay')).rejects.toThrow('Cannot pay from draft');
@@ -106,55 +108,108 @@ describe('a state machine in a file', () => {
     await expect(waiting.send('ship')).rejects.toThrow('Cannot ship from paid');
   });
 
-  test('cancelling refunds only what was paid', async () => {
-    const draft = new OrderMachine({ total: 50, in_stock: true });
+  test('a guard that gives null stops the event, as false does', async () => {
+    const unknown = new OrderMachine({ total: 50, in_stock: null as unknown as boolean });
+    await unknown.send('pay');
+    await expect(unknown.send('ship')).rejects.toThrow('Cannot ship from paid');
+  });
+
+  test('one event leads to different states from different states: cancelling refunds only what was paid', async () => {
+    const draft = new OrderMachine(order);
     expect(await draft.send('cancel')).toBe('cancelled');
     expect(draft.ran).toEqual(['audit']);
 
-    const paid = new OrderMachine({ total: 50, in_stock: true });
+    const paid = new OrderMachine(order);
     await paid.send('pay');
     expect(await paid.send('cancel')).toBe('refunded');
-    expect(paid.ran).toContain('refundPayment');
+    expect(paid.ran).toEqual(['audit', 'sendReceipt', 'audit', 'refundPayment']);
   });
 
   test('without an event the file only tells what may happen', async () => {
-    const result = await new OrderMachine({ total: 50, in_stock: true }).look();
-    expect(result).toMatchObject({ allowed: ['pay', 'cancel'], changed: false, next: 'draft', error: null, effects: [] });
+    const result = await new OrderMachine(order).look();
+    expect(result).toMatchObject({ event: null, allowed: ['pay', 'cancel'], moved: false, to: 'draft', error: null, effects: [] });
+  });
+});
+
+describe('enter, exit, from(*) and an event to the same state', () => {
+  const scripted = new ScriptedYaml();
+  const machine = `$extends: scripted-yaml/state-machine
+states: [draft, open, merged, closed]
+events:
+  submit:
+    from(draft): open
+  comment:
+    from(open): open
+    do!: '"commented"'
+  merge:
+    from(open): merged
+  close:
+    from(*): closed
+  reopen:
+    from(closed): open
+  _any:
+    do!: if event = null then null else "saw " + event
+enter:
+  open!: '"enter " + to'
+  _any!: '"entered"'
+exit:
+  open!: '"exit " + from'
+`;
+  const resolve = async (state: string, event?: string) => (await scripted.loadText(machine, { file: 'pr.yml' })).resolve({ vars: { state, event } });
+
+  test('the file has no problems', async () => {
+    expect(await scripted.validateText(machine, { file: 'pr.yml' })).toEqual([]);
   });
 
-  test('every state is reached from the first one', async () => {
-    const { states } = await new OrderMachine({ total: 50, in_stock: true }).look();
-    const reached = new Set<string>(['draft', ...Object.values(states).flatMap((events) => Object.values(events ?? {}) as string[])]);
-    expect([...reached].sort()).toEqual(Object.keys(states).sort());
+  test('the jobs come as: exit the old state, the event, every event, enter the new state', async () => {
+    expect((await resolve('open', 'close')).effects).toEqual(['exit open', 'saw close', 'entered']);
+    expect((await resolve('closed', 'reopen')).effects).toEqual(['saw reopen', 'enter open', 'entered']);
+  });
+
+  test('an event from a state to itself runs only its own jobs: no exit, no enter', async () => {
+    expect(await resolve('open', 'comment')).toMatchObject({ to: 'open', moved: true, effects: ['commented', 'saw comment'] });
+  });
+
+  test('from(*) covers every state that is not final, but the one the event leads to', async () => {
+    expect((await resolve('draft')).allowed).toEqual(['submit', 'close']);
+    expect((await resolve('closed')).allowed).toEqual(['reopen']);
+    expect(await resolve('merged')).toMatchObject({ allowed: [], final: true });
+    expect((await resolve('merged', 'close')).error).toBe('Cannot close from merged');
+  });
+
+  test('`_any` is not an event of its own', async () => {
+    expect((await resolve('open', '_any')).error).toBe('Cannot _any from open');
+  });
+
+  test('a formula under events cannot read `to`: it is what decides `to`', async () => {
+    const [problem] = await scripted.validateText(machine.replace(`do!: '"commented"'`, 'do!: to'), { file: 'pr.yml' });
+    expect(String(problem)).toContain('reads itself');
   });
 });
 
 describe('validation of a state machine', () => {
   const scripted = new ScriptedYaml();
-  const problems = async (changed: string) => (await scripted.validateText(changed, { file: 'order-states.yml' })).map((problem) => `${problem.severity} ${problem}`);
-
-  test('an event that leads to a state that does not exist: resolve refuses the machine', async () => {
-    const changed = text.replace('deliver: delivered', 'deliver: delivred');
+  const vars = { order: { total: 50, in_stock: true } };
+  const refused = async (changed: string, message: string) => {
+    expect(changed).not.toBe(text);
     const document = await scripted.loadText(changed, { file: 'order-states.yml' });
-    expect(() => document.resolve({ vars: { order: { total: 50, in_stock: true } }, functions })).toThrow('An event leads to a state that is not under states');
+    expect(() => document.resolve({ vars, functions })).toThrow(message);
+  };
+
+  test('an event that leads to a state that does not exist', async () => {
+    await refused(text.replace('from(shipped): delivered', 'from(shipped): delivred'), 'An event leads to a state that is not under states');
   });
 
-  test('a state without its events is final, not an error', async () => {
-    const changed = text.replace('  shipped:\n    deliver: delivered\n    return: refunded\n', '  shipped:\n');
-    expect(changed).not.toBe(text);
-    expect(await problems(changed)).toEqual([]);
+  test('an event that starts from a state that does not exist', async () => {
+    await refused(text.replace('from(paid): shipped', 'from(payed): shipped'), 'An event starts from a state that is not under states');
+  });
+
+  test('enter names a state that does not exist', async () => {
+    await refused(text.replace('  refunded!: refundPayment', '  refundd!: refundPayment'), 'enter and exit name a state that is not under states');
   });
 
   test('a guard that reads a name the file does not have', async () => {
-    const [problem] = await problems(text.replace('if vars.order.in_stock', 'if in_stock'));
-    expect(problem).toContain('unknown name "in_stock"');
-  });
-
-  test('a guard that gives a state that does not exist: validate cannot know, resolve refuses', async () => {
-    const changed = text.replace('then "shipped"', 'then "shiped"');
-    expect(await problems(changed)).toEqual([]);
-    const document = await scripted.loadText(changed, { file: 'order-states.yml' });
-    expect(() => document.resolve({ vars: { state: 'paid', order: { total: 50, in_stock: true } }, functions })).toThrow('An event leads to a state that is not under states');
-    expect(document.resolve({ vars: { state: 'paid', order: { total: 50, in_stock: false } }, functions })).toMatchObject({ allowed: ['cancel'] });
+    const [problem] = await scripted.validateText(text.replace('when!: vars.order.in_stock', 'when!: in_stock'), { file: 'order-states.yml' });
+    expect(String(problem)).toContain('unknown name "in_stock"');
   });
 });

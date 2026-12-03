@@ -90,7 +90,7 @@ describe('the built package', () => {
   test('the built package finds its templates', async () => {
     const name = 'scripted-yaml';
     const built = await import(name);
-    const text = '$extends: scripted-yaml/state-machine\nstates:\n  on:\n    flip: off\n  off:\n';
+    const text = '$extends: scripted-yaml/state-machine\nstates: [on, off]\nevents:\n  flip:\n    from(on): off\n';
     expect(new built.ScriptedYaml().validateText(text)).toEqual([]);
     expect(run(['node', manifest.bin['scripted-yaml'], 'templates']).out).toContain('scripted-yaml/forms');
   });

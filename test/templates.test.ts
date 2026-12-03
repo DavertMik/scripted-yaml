@@ -46,7 +46,7 @@ describe('the bundled templates', () => {
     const shown = docs.slice(start, docs.indexOf('```', start));
     expect(await problems(shown)).toEqual([]);
     const result = await (await scripted.loadText(shown, { file: 'mine.yml' })).resolve({ vars: { state: 'on', event: 'flip' } });
-    expect(result).toMatchObject({ next: 'off', flips: 2 });
+    expect(result).toMatchObject({ to: 'off', flips: 2 });
   });
 
   test('a name that is not a template is an error that lists the templates', async () => {
@@ -63,22 +63,22 @@ describe('the bundled templates', () => {
   });
 
   test('a problem inside a template is reported under its name', async () => {
-    const [problem] = await problems('$extends: scripted-yaml/state-machine\n$replace:\n  next!: nowhere\n');
+    const [problem] = await problems('$extends: scripted-yaml/state-machine\n$replace:\n  to!: nowhere\n');
     expect(problem).toContain('unknown name "nowhere"');
   });
 });
 
 describe('a patch of a template', () => {
-  const machine = '$extends: scripted-yaml/state-machine\nstates:\n  on:\n    flip: off\n  off:\n    flip: on\n';
+  const machine = '$extends: scripted-yaml/state-machine\nstates: [on, off]\nevents:\n  flip:\n    from(on): off\n    from(off): on\n';
 
   test('a part the template leaves empty is written as it is, with no $replace', async () => {
     expect(await problems(machine)).toEqual([]);
     const result = (await scripted.loadText(machine, { file: 'mine.yml' })).resolve({ vars: { event: 'flip' } });
-    expect(result).toMatchObject({ current: 'on', next: 'off', changed: true });
+    expect(result).toMatchObject({ from: 'on', to: 'off', moved: true });
   });
 
-  test('`_` under `on` runs on every move, after the job of the state entered', async () => {
-    const ticking = `${machine}on:\n  off!: '"lights out"'\n  _!: '"tick"'\n`;
+  test('`_any` under `enter` runs on every state entered, after the job of that state', async () => {
+    const ticking = `${machine}enter:\n  off!: '"lights out"'\n  _any!: '"tick"'\n`;
     expect(await problems(ticking)).toEqual([]);
     const document = await scripted.loadText(ticking, { file: 'mine.yml' });
     expect(document.resolve({ vars: { event: 'flip' } }).effects).toEqual(['lights out', 'tick']);
@@ -105,7 +105,7 @@ describe('a patch of a template', () => {
     const functions = { sendReceipt: () => 'receipt', refundPayment: () => 'refund', audit: () => 'audit' };
     const again = await scripted.loadText(stringify(document.merged()), { file: 'merged.yml' });
     expect(again.resolve({ vars, functions })).toEqual(document.resolve({ vars, functions }));
-    expect(document.resolve({ vars, functions })).toMatchObject({ next: 'refunded', effects: ['refund', 'audit'] });
+    expect(document.resolve({ vars, functions })).toMatchObject({ to: 'refunded', effects: ['audit', 'refund'] });
   });
 
   test('a type of the patch takes the place of the one in the base', async () => {
@@ -115,7 +115,7 @@ describe('a patch of a template', () => {
   });
 
   test('`optional` of the patch adds to the fields of the base: a key of your own is then known', async () => {
-    const own = `${machine}$add:\n  flips!: count(get entries(states))\n`;
+    const own = `${machine}$add:\n  flips!: count(states)\n`;
     expect(await problems(own)).toEqual(['warning mine.yml:8  flips!  "flips" is not a field of the schema']);
     expect(await problems(own.replace('$add:', '$schema:\n  optional: [flips]\n$add:'))).toEqual([]);
   });

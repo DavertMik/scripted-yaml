@@ -1,4 +1,4 @@
-# State machine: the life of an order, on the bundled template. The application keeps the state and runs the effects.
+# State machine: the life of an order, on the bundled template. The application keeps the state and dispatches the jobs.
 
 $extends: scripted-yaml/state-machine
 
@@ -12,24 +12,27 @@ $functions:
   refundPayment(order):
   audit(order, event):
 
-# Each state lists the events it takes and where they lead.
-# A formula is a guard: null means "not now".
-states:
-  draft:
-    pay!: if vars.order.total > 0 then "paid" else null
-    cancel: cancelled
-  paid:
-    ship!: if vars.order.in_stock then "shipped" else null
-    cancel: refunded
-  shipped:
-    deliver: delivered
-    return: refunded
-  delivered:
-  cancelled:
-  refunded:
+states: [draft, paid, shipped, delivered, cancelled, refunded]
 
-# The job to dispatch on entering a state; `_` on every move.
-on:
+# Each event: the states it starts from, where it leads, and a guard when it needs one.
+events:
+  pay:
+    from(draft): paid
+    when!: vars.order.total > 0
+  ship:
+    from(paid): shipped
+    when!: vars.order.in_stock
+  deliver:
+    from(shipped): delivered
+  cancel:
+    from(draft): cancelled
+    from(paid): refunded
+  return:
+    from(shipped): refunded
+  _any:
+    do!: audit(vars.order, event)
+
+# The job for entering a state, whichever event led there.
+enter:
   paid!: sendReceipt(vars.order)
   refunded!: refundPayment(vars.order)
-  _!: audit(vars.order, vars.event)
