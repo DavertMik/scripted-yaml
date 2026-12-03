@@ -5,6 +5,8 @@
 
 **YAML with a little sugar for formulas, conditions, and scripts.**
 
+**[Website](https://davertmik.github.io/scripted-yaml/)**: seven business rules in YAML, each next to the TypeScript that applies it, and a state machine you can click through.
+
 Let an agent write 99% of your application. Keep the important 1% under your direct control.
 
 <p align="center">

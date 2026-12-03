@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scripted-yaml: business rules in YAML for TypeScript</title>
+<meta name="description" content="Keep limits, permissions, prices and order states in YAML files your TypeScript app resolves. Formulas, conditions, schemas and templates on top of plain YAML.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2.2'%3E%3Cpath d='M4 6l8-3 8 3v12l-8 3-8-3z'/%3E%3Cpath d='M4 6l8 3 8-3M12 9v12'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* SUBJECT a TypeScript library page for developers deciding whether to move business rules into YAML
+   TYPE Figtree for reading, Fira Code for code
+   COLOUR light only: white ground, ink #0f172a, one blue #2563eb, pale blue bands, light code panes with a blue edge
+   LAYOUT hero + diagram; why + diagram; each case a full-width band of two resizable columns:
+          the rules (YAML) first, then the TypeScript that applies them; no code without its rules */
+:root{color-scheme:light;
+  --bg:#ffffff;--ground:#f3f7ff;--ink:#0f172a;--muted:#475569;--edge:#dbe4f3;--blue:#2563eb;--deep:#1d4ed8;--tint:#e8f0ff;
+  --code-bg:#f8fafc;--code-ink:#0f172a;--code-edge:#cfdcf3;--code-head:#eef4ff;--ok:#047857;--bad:#b91c1c;
+  --code:16px;--w1:1fr;--w2:1fr}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-underline-offset:3px;text-decoration-thickness:1px}
+.wrap{max-width:1880px;margin:0 auto;padding:0 clamp(16px,2.5vw,40px)}
+h1,h2,h3{margin:0;text-wrap:balance;letter-spacing:-.02em}
+h1{font-size:clamp(36px,5vw,64px);line-height:1.02;font-weight:800;letter-spacing:-.035em;max-width:16ch}
+h1 em{font-style:normal;color:var(--blue)}
+h2{font-size:clamp(24px,2.3vw,32px);line-height:1.15;font-weight:800;text-decoration:underline;text-decoration-color:var(--blue);text-decoration-thickness:.12em;text-underline-offset:.18em;text-decoration-skip-ink:none}
+h3{font-size:19px;font-weight:700}
+p{margin:.5em 0;max-width:68ch}
+code,pre,.out,kbd{font-family:"Fira Code",ui-monospace,monospace;font-variant-ligatures:none}
+p code,td code,li code,summary code,.live code,.seam code,h3 code{font-size:.86em;background:var(--tint);color:var(--deep);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+button{font:600 15px Figtree,sans-serif;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue);color:var(--deep)}
+button:focus-visible,a:focus-visible,.gut:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.35;cursor:not-allowed}
+button:disabled:hover{border-color:var(--edge);color:var(--ink)}
+
+/* header */
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--edge)}
+.top .wrap{display:flex;align-items:center;gap:18px;height:62px}
+.brand{font-weight:800;font-size:18px;letter-spacing:-.02em;white-space:nowrap;display:flex;align-items:center;gap:9px;flex:none;color:var(--ink);text-decoration:none}
+.brand svg{width:24px;height:24px;color:var(--blue)}
+.scroll{overflow-x:auto;display:flex;gap:2px;scrollbar-width:none;flex:1}
+.scroll a{flex:none;color:var(--muted);text-decoration:none;font-size:15px;font-weight:500;padding:6px 10px;border-radius:7px;white-space:nowrap}
+.scroll a:hover{color:var(--deep);background:var(--ground)}
+.tools{display:flex;align-items:center;gap:6px;flex:none}
+
+/* hero */
+.hero{padding:clamp(40px,6vw,88px) 0 clamp(24px,3vw,40px);display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end}
+.lead{font-size:clamp(19px,1.5vw,22px);line-height:1.5;color:var(--muted);margin:18px 0 0;max-width:46ch}
+.install{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:26px}
+.install code{font-size:15px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:9px}
+.install code::before{content:"$ ";color:#93a4bd}
+.install a{font-weight:600;padding:8px 4px}
+.figure{margin:0}
+.figure img{display:block;width:100%;height:auto}
+.hero .figure{grid-column:1/-1;margin-top:clamp(16px,2vw,28px)}
+.note{font-size:15px;color:var(--muted)}
+
+/* why */
+.why{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center;padding:clamp(32px,4vw,56px) 0}
+.why ul{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:14px}
+.why li{font-size:19px;padding-left:22px;position:relative;max-width:40ch}
+.why li::before{content:"";position:absolute;left:0;top:.62em;width:9px;height:9px;border-radius:2px;background:var(--blue)}
+
+/* sugar: what YAML gains */
+.band{background:var(--ground);border-block:1px solid var(--edge);margin-inline:calc(-1 * clamp(16px,2.5vw,40px));padding:clamp(28px,3vw,48px) clamp(16px,2.5vw,40px)}
+.sugar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:20px}
+.sugar div{background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:18px 18px 16px}
+.sugar>div>code{display:block;font-size:16px;font-weight:600;color:var(--deep);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sugar p{margin:0;color:var(--muted);font-size:16px}
+
+/* GitHub button */
+.gh{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px;border:1px solid var(--edge);border-radius:9px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}
+.gh:hover{border-color:var(--blue)}
+.gh svg{width:17px;height:17px}
+.gh-count{display:inline-flex;align-items:center;gap:4px;padding-left:9px;margin-left:2px;border-left:1px solid var(--edge);font:500 14px "Fira Code",monospace}
+.gh-count svg{width:14px;height:14px;color:#e3a008}
+.gh-count[hidden]{display:none}
+
+/* skills */
+.skills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.skill{border:1px solid var(--edge);border-radius:16px;padding:22px;background:var(--ground)}
+.skill code{display:block;font-size:17px;font-weight:600;margin:14px 0 6px;color:var(--ink)}
+.skill p{margin:0;font-size:17px;color:var(--muted)}
+.skill p code{display:inline;font-size:.86em;font-weight:400;margin:0}
+.skill .ico{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--blue);color:#fff}
+.skill .ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cmds{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:20px}
+.cmd{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cmd code{font-size:16px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:9px}
+.cmd code::before{content:"$ ";color:#93a4bd}
+.cmd span{color:var(--muted);font-size:16px}
+
+/* cases */
+.case{padding:clamp(40px,4vw,64px) 0 8px}
+.case+.case{border-top:1px solid var(--edge)}
+.chead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.live{font-size:18px;color:var(--muted);margin:8px 0 22px;max-width:80ch}
+.fsb{display:inline-flex;align-items:center;gap:8px;flex:none}
+.fsb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+
+.cmp{display:grid;grid-template-columns:minmax(0,var(--w1)) 14px minmax(0,var(--w2));align-items:stretch}
+.gut{cursor:col-resize;position:relative;touch-action:none;border-radius:6px}
+.gut::before{content:"";position:absolute;inset:0 5px;border-radius:3px;background:var(--edge);transition:background .15s}
+.gut::after{content:"";position:absolute;left:50%;top:44px;width:4px;height:36px;margin-left:-2px;border-radius:2px;background:var(--muted);opacity:.45}
+.gut:hover::before,.gut.drag::before,.gut:focus-visible::before{background:var(--blue)}
+body.resizing{cursor:col-resize;user-select:none}
+.pane{display:flex;flex-direction:column;background:var(--code-bg);border-radius:14px;overflow:hidden;border:1px solid var(--code-edge)}
+.pane header{display:flex;align-items:baseline;gap:10px;padding:10px 10px 10px 18px;border-bottom:1px solid var(--code-edge);background:var(--code-head)}
+.pane header .lbl{font:700 15px Figtree,sans-serif;white-space:nowrap;color:var(--deep)}
+.pane[data-col=ts] header .lbl{color:var(--ink)}
+.pane header .file{color:var(--muted);font:13px "Fira Code",monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pane header button{margin-left:auto;min-height:30px;padding:3px 11px;font-size:13px;flex:none;align-self:center}
+.pane pre{margin:0;padding:16px 18px 22px;color:var(--code-ink);font-size:var(--code);line-height:1.85;white-space:pre;overflow-x:auto;tab-size:2;flex:1;scrollbar-width:thin;scrollbar-color:#c3d2ec transparent}
+.pane pre .ln{display:block;width:max-content;min-width:100%;padding-left:calc(var(--i) + 4ch);text-indent:-4ch}
+/* code colours, light */
+.k{color:#7c3aed}.s{color:#047857}.c{color:#64748b;font-style:italic}.n{color:#b45309}.t{color:#0369a1}.f{color:#0e7490}.a{color:#9333ea}
+.yk{color:#1d4ed8}.yd{color:#7c3aed;font-weight:600}.yb{color:#2563eb;font-weight:700}.ym{color:#b45309;font-style:italic}
+.tp{background:#dbeafe;border-radius:3px}.v{color:#be185d}.nw{white-space:nowrap}
+
+/* state machine demo */
+.demo{margin-top:18px;border:1px solid var(--edge);border-radius:14px;padding:clamp(16px,2vw,26px);background:var(--ground)}
+.sm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 28px}
+.states{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.st{padding:4px 12px;border-radius:99px;border:1px solid var(--edge);font-size:15px;color:var(--muted);background:var(--bg)}
+.st.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.out{font-size:15px;line-height:1.8;background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:14px 16px}
+.out b{color:var(--blue);font-weight:500}
+.cap{font-size:15px;color:var(--muted);margin:10px 0 0}
+label.chk{display:inline-flex;gap:8px;align-items:center;min-height:40px;margin-right:16px;font-size:16px}
+label.chk input{width:18px;height:18px;accent-color:var(--blue)}
+
+footer{border-top:1px solid var(--edge);margin-top:56px;padding:28px 0 44px;color:var(--muted);font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 22px}
+
+body.lock{overflow:hidden}
+.case.fs{position:fixed;inset:0;z-index:50;margin:0;border:0;background:var(--bg);overflow:auto;padding:20px clamp(12px,2vw,28px) 32px}
+@media(max-width:1100px){.hero,.why{grid-template-columns:minmax(0,1fr)}.sugar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.skills{grid-template-columns:minmax(0,1fr)}.gh>span:first-of-type{display:none}.cmp{grid-template-columns:minmax(0,1fr);gap:12px}.gut{display:none}.sm{grid-template-columns:minmax(0,1fr)}.scroll{display:none}}
+@media(max-width:600px){body{font-size:16px}.sugar{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.gut::before{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <a class="brand" href="#top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l8-3 8 3v12l-8 3-8-3z"/><path d="M4 6l8 3 8-3M12 9v12"/></svg>scripted-yaml</a>
+  <nav class="scroll" id="toc" aria-label="Sections"></nav>
+  <div class="tools">
+    <a class="gh" href="https://github.com/DavertMik/scripted-yaml" aria-label="Star scripted-yaml on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Star</span><span class="gh-count" id="gh-stars" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .25a.75.75 0 01.67.42l1.88 3.81 4.2.61a.75.75 0 01.42 1.28l-3.04 2.96.72 4.19a.75.75 0 01-1.09.79L8 12.33l-3.76 1.98a.75.75 0 01-1.09-.79l.72-4.19L.83 6.37a.75.75 0 01.42-1.28l4.2-.61L7.33.67A.75.75 0 018 .25z"/></svg><b></b></span></a>
+  </div>
+</div></header>
+
+<main class="wrap" id="top">
+<section class="hero">
+  <div>
+    <h1>Business rules in YAML, <em>resolved in TypeScript</em></h1>
+  </div>
+  <div>
+    <p class="lead">Limits, permissions, prices and order states live in files you can read. Your app passes the facts in and gets plain data back: no rule buried in generated code.</p>
+    <div class="install"><code>npm install scripted-yaml</code><a href="https://github.com/DavertMik/scripted-yaml">GitHub</a><a href="https://www.npmjs.com/package/scripted-yaml">npm</a></div>
+  </div>
+  <figure class="figure"><img src="images/spec-and-agent.svg" width="1100" height="336" alt="The agent builds the app around the rules; the application code runs the rules from the YAML spec; the developer switches a rule and the app follows"></figure>
+</section>
+
+<section class="why" aria-labelledby="why-h">
+  <figure class="figure"><img src="images/rules-define-code.svg" width="1100" height="576" alt="A big circle of application code (React components, file operations, API requests, styling) and a small circle of business rules that defines it"></figure>
+  <div>
+    <h2 id="why-h">Code does the work. Rules make the decisions.</h2>
+    <ul>
+      <li>TypeScript keeps the types, the I/O and the wiring.</li>
+      <li>YAML keeps the numbers, conditions and texts.</li>
+      <li>Anyone on the team can read a rule, and an agent cannot hide one.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="sugar" aria-labelledby="sugar-h">
+  <h2 id="sugar-h">Plain YAML, with a little sugar</h2>
+  <div class="sugar">
+    <div><code>key!: formula</code><p>The value is computed: <code>if vars.total &gt; 0 then "paid" else null</code>.</p></div>
+    <div><code>$vars</code><p>The inputs the app must pass, with defaults. A missing one is an error, not a silent null.</p></div>
+    <div><code>$if! / $each!</code><p>Show an item to some users, or repeat it for each value.</p></div>
+    <div><code>{{ to_pay }}</code><p>Text with values in it, for messages and subjects.</p></div>
+    <div><code>$schema / $dsl</code><p>Which keys a file has, checked like TypeScript checks a type.</p></div>
+    <div><code>$functions</code><p>Helpers in the file, or functions the app passes in. Every name is declared.</p></div>
+    <div><code>$extends</code><p>Patch a base file, or build on a bundled template: state machine, forms, navigation.</p></div>
+    <div><code>$tests</code><p>Examples that run with <code>scripted-yaml test</code>, so a changed rule proves itself.</p></div>
+  </div>
+</section>
+
+<div id="cases"></div>
+
+<section class="case" id="skills" aria-labelledby="skills-h">
+  <h2 id="skills-h">Skills for coding agents</h2>
+  <p class="live">Teach Claude Code, Codex or OpenCode to write rule files, move logic out of your code into them, and build an editor for them.</p>
+  <div class="skills">
+    <div class="skill"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 14l2 2 4-4"/></svg></span><code>scripted-yaml</code><p>Writes and checks rule files: formulas, <code>$vars</code>, <code>$schema</code>, <code>$tests</code>, and <code>scripted-yaml validate</code>.</p></div>
+    <div class="skill"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h11M11 3l4 4-4 4M20 17H9M13 13l-4 4 4 4"/></svg></span><code>scripted-yaml-convert</code><p>Moves business rules out of application code into short YAML files, with tests that prove nothing changed.</p></div>
+    <div class="skill"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg></span><code>scripted-yaml-ui</code><p>Builds an admin page to review and edit the files: a control per field, raw YAML on demand.</p></div>
+  </div>
+  <div class="cmds">
+    <div class="cmd"><code>npx scripted-yaml skill --install</code><span>into this project</span></div>
+    <div class="cmd"><code>npx scripted-yaml skill --install global</code><span>into your home directory</span></div>
+  </div>
+  <p class="note">Every YAML file on this page is checked with scripted-yaml when the site is built, and every TypeScript snippet is type-checked against its API. The state machine above runs the library in your browser.</p>
+</section>
+</main>
+<footer><div class="wrap"><span>scripted-yaml, MIT</span><a href="https://github.com/DavertMik/scripted-yaml">GitHub</a><a href="https://www.npmjs.com/package/scripted-yaml">npm</a><a href="https://davertmik.github.io/scrusted-yaml/">scrusted-yaml for Rust</a></div></footer>
+
+<script>
+{
+const cases=/*CASES*/[];
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sp=(c,t)=>'<span class="'+c+'">'+esc(t)+'</span>';
+
+/* ---------- highlighting ---------- */
+const TS=/(\/\/[^\n]*)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)|(\b(?:import|export|from|const|let|function|return|if|else|for|of|in|await|async|new|type|interface|throw|as|default|true|false|null|undefined)\b)|(\b[A-Z][A-Za-z0-9_]*\b)|(\b\d+(?:\.\d+)?\b)|(\b[a-z_$][A-Za-z0-9_$]*(?=\())/g;
+function hlTs(src){
+  let out='',i=0,m;TS.lastIndex=0;
+  while((m=TS.exec(src))){
+    out+=esc(src.slice(i,m.index));
+    const c=m[1]?'c':m[2]?'s':m[3]?'k':m[4]?'t':m[5]?'n':'f';
+    out+=sp(c,m[0]);i=TS.lastIndex;
+  }
+  return (out+esc(src.slice(i))).replace(/=&gt;/g,'<span class="nw">$&</span>');
+}
+const FEEL=/("[^"]*")|(\b(?:if|then|else|and|or|in|for|return|some|every|satisfies|between|function|not)\b)|(\b(?:null|true|false)\b)|(\b\d+(?:\.\d+)?\b)|(\b(?:get value|get entries|string join|starts with|list contains|[a-z_][A-Za-z0-9_]*)(?=\())|(\bvars\b)/g;
+function hlFeel(src){
+  let out='',i=0,m;FEEL.lastIndex=0;
+  while((m=FEEL.exec(src))){
+    out+=esc(src.slice(i,m.index));
+    const c=m[1]?'s':m[2]?'k':m[3]?'n':m[4]?'n':m[5]?'f':'v';
+    out+=sp(c,m[0]);i=FEEL.lastIndex;
+  }
+  return out+esc(src.slice(i));
+}
+const tpl=s=>s.split(/(\{\{[\s\S]*?\}\})/).map((p,j)=>j%2?'<span class="tp">'+esc('{{')+hlFeel(p.slice(2,-2))+esc('}}')+'</span>':esc(p)).join('');
+const VAL=/('[^']*'|"[^"]*")|(\{\{[\s\S]*?\}\})|(\b[A-Za-z_]+(?=:\s))|(\b(?:true|false|null)\b)|(-?\b\d+(?:\.\d+)?\b)/g;
+function hlVal(src){
+  let out='',i=0,m;VAL.lastIndex=0;
+  while((m=VAL.exec(src))){
+    out+=esc(src.slice(i,m.index));
+    if(m[1])out+='<span class="s">'+tpl(m[1])+'</span>';
+    else if(m[2])out+=tpl(m[2]);
+    else out+=sp(m[3]?'yk':'n',m[0]);
+    i=VAL.lastIndex;
+  }
+  return out+esc(src.slice(i));
+}
+function splitComment(v){
+  let q=null;
+  for(let i=0;i<v.length;i++){
+    const c=v[i];
+    if(q){if(c===q)q=null;continue}
+    if(c==="'"||c==='"'){q=c;continue}
+    if(c==='#'&&(i===0||v[i-1]===' '))return[v.slice(0,i),v.slice(i)];
+  }
+  return[v,''];
+}
+function hlYaml(src){
+  let block=-1,blockKind='';
+  return src.split('\n').map(line=>{
+    const ind0=line.match(/^ */)[0].length;
+    if(block>=0){
+      if(line.trim()===''||ind0>block)return blockKind==='formula'?hlFeel(line):blockKind==='marker'?sp('ym',line):hlVal(line);
+      block=-1;
+    }
+    if(/^\s*#/.test(line))return sp('c',line);
+    const m=line.match(/^(\s*)(- )?('[^']*'|[^\s#'"\-][^:#]*?|-(?=\S)[^:#]*?):(?=\s|$)(.*)$/);
+    if(!m){
+      const d=line.match(/^(\s*- )(.*)$/);
+      if(d){const[v,c]=splitComment(d[2]);return esc(d[1])+hlVal(v)+(c?sp('c',c):'')}
+      return hlVal(line);
+    }
+    const[,ind,dash='',key,rest]=m;
+    const bang=key.lastIndexOf('!');
+    let k,kind='text';
+    if(bang>=0&&!key.startsWith("'")){
+      const name=key.slice(0,bang),marker=key.slice(bang+1);
+      kind=marker?'marker':'formula';
+      k=(name.startsWith('$')?sp('yd',name):sp('yk',name))+sp('yb','!'+marker);
+    }else k=key.startsWith('$')?sp('yd',key):sp('yk',key);
+    const[v,c]=splitComment(rest);
+    if(/^\s*[|>][-+]?\s*$/.test(v)){block=(ind+dash).length;blockKind=kind;return esc(ind+dash)+k+':'+sp('k',v)+(c?sp('c',c):'')}
+    const body=kind==='formula'?hlFeel(v):kind==='marker'?sp('ym',v):hlVal(v);
+    return esc(ind+dash)+k+':'+body+(c?sp('c',c):'');
+  }).join('\n');
+}
+// one block per line: a wrapped line hangs 4ch under its own indentation
+const lines=h=>h.split('\n').map(l=>{const m=l.match(/^(<span[^>]*>)?( *)/);return '<span class="ln" style="--i:'+m[2].length+'ch">'+((m[1]||'')+l.slice(m[0].length)||' ')+'</span>'}).join('');
+
+/* ---------- the cases: the rules first, then the TypeScript that applies them ---------- */
+const COLS=[['yaml','Rules'],['ts','Rules applied in TypeScript']];
+document.getElementById('toc').innerHTML='<a href="#sugar">Syntax</a>'+cases.map(c=>'<a href="#'+c.id+'">'+esc(c.nav)+'</a>').join('')+'<a href="#skills">Skills</a>';
+const pane=(c,k,label)=>'<div class="pane" data-col="'+k+'"><header><span class="lbl">'+label+'</span><span class="file">'+esc(k==='yaml'?c.file:c.tsFile)+'</span><button data-copy="'+c.id+'" data-k="'+k+'">Copy</button></header><pre>'+lines(k==='yaml'?hlYaml(c.yaml):hlTs(c.ts))+'</pre></div>';
+const gut='<div class="gut" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the two columns" title="Drag to resize. Double-click for equal columns."></div>';
+document.getElementById('cases').innerHTML=cases.map(c=>`
+<section class="case" id="${c.id}" aria-labelledby="${c.id}-h">
+  <div class="chead"><div><h2 id="${c.id}-h">${esc(c.title)}</h2><p class="live">${c.live}</p></div><button class="fsb" data-fs="${c.id}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button></div>
+  <div class="cmp">${pane(c,'yaml',COLS[0][1])}${gut}${pane(c,'ts',COLS[1][1])}</div>
+  ${c.demo?'<div class="demo">'+demoHtml()+'</div>':''}
+</section>`).join('');
+
+/* ---------- resizable columns, shared by every case, kept between visits ---------- */
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
+const rootStyle=document.documentElement.style;
+let W=store.get('sy-ts-cols',[1,1]);
+function applyW(){
+  W.forEach((w,i)=>rootStyle.setProperty('--w'+(i+1),w+'fr'));
+  document.querySelectorAll('.gut').forEach(g=>g.setAttribute('aria-valuenow',Math.round(W[0]/(W[0]+W[1])*100)));
+  store.set('sy-ts-cols',W);
+}
+applyW();
+const MIN=220;
+function shift(px,widths){
+  let a=widths[0]+px,b=widths[1]-px;
+  if(a<MIN){b-=MIN-a;a=MIN}if(b<MIN){a-=MIN-b;b=MIN}
+  const total=a+b;W=[+(a/total*2).toFixed(4),+(b/total*2).toFixed(4)];applyW();
+}
+const widthsOf=g=>[...g.parentElement.querySelectorAll(':scope>.pane')].map(p=>p.getBoundingClientRect().width);
+document.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.gut');if(!g||e.button!==0)return;
+  e.preventDefault();
+  const widths=widthsOf(g),x0=e.clientX;
+  g.setPointerCapture(e.pointerId);g.classList.add('drag');document.body.classList.add('resizing');
+  const move=ev=>shift(ev.clientX-x0,widths);
+  const up=()=>{g.removeEventListener('pointermove',move);g.classList.remove('drag');document.body.classList.remove('resizing')};
+  g.addEventListener('pointermove',move);g.addEventListener('pointerup',up,{once:true});g.addEventListener('pointercancel',up,{once:true});
+});
+document.addEventListener('dblclick',e=>{if(e.target.closest('.gut')){W=[1,1];applyW()}});
+document.addEventListener('keydown',e=>{
+  const g=e.target.closest&&e.target.closest('.gut');if(!g)return;
+  const step=e.shiftKey?120:40;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();shift(e.key==='ArrowLeft'?-step:step,widthsOf(g))}
+  if(e.key==='Home'||e.key==='Enter'){e.preventDefault();W=[1,1];applyW()}
+});
+
+let fsOn=null;
+function setFs(sec,on){
+  if(fsOn&&fsOn!==sec)setFs(fsOn,false);
+  sec.classList.toggle('fs',on);document.body.classList.toggle('lock',on);fsOn=on?sec:null;
+  const b=sec.querySelector('.fsb');b.setAttribute('aria-pressed',on);b.querySelector('span').textContent=on?'Exit full screen':'Full screen';
+  try{if(on&&sec.requestFullscreen)sec.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(_){}
+  if(on)sec.scrollTop=0;else sec.scrollIntoView({block:'start'});
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&fsOn)setFs(fsOn,false)});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&fsOn)setFs(fsOn,false)});
+document.getElementById('cases').addEventListener('click',e=>{
+  const f=e.target.closest('[data-fs]');if(f){const sec=document.getElementById(f.dataset.fs);setFs(sec,!sec.classList.contains('fs'));return}
+  const cp=e.target.closest('[data-copy]');if(!cp)return;
+  const c=cases.find(x=>x.id===cp.dataset.copy);
+  navigator.clipboard.writeText(c[cp.dataset.k]).then(()=>{cp.textContent='Copied';setTimeout(()=>cp.textContent='Copy',1400)},()=>{cp.textContent='Select to copy'});
+});
+
+/* ---------- the order state machine: demo.js resolves examples/order-states.yml with the library ---------- */
+function demoHtml(){return `<div class="sm" id="sm">
+  <div><h3>Try it: what <code>resolve</code> returns</h3>
+    <div class="states" id="sm-states"></div>
+    <label class="chk"><input type="checkbox" id="sm-stock" checked> In stock</label>
+    <label class="chk"><input type="checkbox" id="sm-total" checked> Total above 0</label>
+    <div class="btns" id="sm-events"></div>
+    <p class="cap">A sample order. The buttons are the events; the ones in <code>allowed</code> are enabled. Each click runs <code>resolve</code> on the file above, in your browser.</p></div>
+  <div class="out" id="sm-out" aria-live="polite">Loading the library…</div></div>`}
+
+/* ---------- GitHub stars: shown only when GitHub answers ---------- */
+fetch('https://api.github.com/repos/DavertMik/scripted-yaml').then(r=>r.ok?r.json():null).then(d=>{
+  if(!d||typeof d.stargazers_count!=='number')return;
+  const el=document.getElementById('gh-stars');el.querySelector('b').textContent=d.stargazers_count.toLocaleString('en');el.hidden=false;
+  el.closest('a').setAttribute('aria-label','Star scripted-yaml on GitHub, '+d.stargazers_count+' stars');
+}).catch(()=>{});
+}
+</script>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

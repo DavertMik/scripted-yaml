@@ -1,0 +1,33 @@
+# rules/rate-limits.yml
+$vars:
+  plan: { about: The team's plan. }
+  route: { optional: true, about: Name of the route group. }
+
+plans:
+  free:
+    per_minute: 60
+    per_day: 1000
+  pro:
+    per_minute: 600
+    per_day: 50000
+  enterprise:
+    per_minute: 3000
+    per_day: null
+
+# uploads and search are expensive: a smaller share of the limit
+routes:
+  uploads:
+    share: 6
+    bucket: uploads
+  search:
+    share: 2
+    bucket: search
+
+limit!: dig(plans, vars.plan)
+route_rule!: if vars.route = null then null else dig(routes, vars.route)
+
+per_minute!: |
+  if route_rule = null then limit.per_minute
+  else floor(limit.per_minute / route_rule.share)
+per_day!: limit.per_day
+bucket!: if route_rule = null then "api" else route_rule.bucket

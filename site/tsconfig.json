@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "baseUrl": ".",
+    "paths": {
+      "scripted-yaml": ["../src/index.ts"],
+      "scripted-yaml/core": ["../src/core.ts"]
+    }
+  },
+  "include": ["cases", "*.ts"]
+}

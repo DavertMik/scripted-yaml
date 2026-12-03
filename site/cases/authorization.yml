@@ -1,0 +1,18 @@
+# rules/policies/posts.yml
+$vars:
+  user: { about: The signed-in user. }
+  post: { about: The post. }
+
+is_owner!: vars.user.id = vars.post.user_id
+is_editor!: vars.user.role in ["editor", "admin"]
+
+abilities:
+  update:
+    $value!: is_owner or is_editor
+    message: Only the author or an editor can change this post.
+  publish:
+    $value!: is_editor and vars.post.status = "review"
+    message: An editor publishes a post once it is in review.
+  delete:
+    $value!: vars.user.role = "admin"
+    message: Only admins delete posts.

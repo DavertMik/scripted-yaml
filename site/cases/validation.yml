@@ -1,0 +1,42 @@
+# rules/forms/signup.yml
+$extends: scripted-yaml/forms
+
+$replace:
+  title: Sign up
+  submit: Create account
+  fields:
+    - name: email
+      type: email
+      label: Email
+      required: true
+      tooltip: We never share it.
+    - name: plan
+      type: select
+      label: Plan
+      options: [free, team]
+      required: true
+    - name: company
+      type: text
+      label: Company
+      required: true
+      max: 120
+      $if!: value("plan") = "team"
+    - name: seats
+      type: number
+      label: Seats
+      min: 2
+      max: 500
+      $if!: value("plan") = "team"
+    - name: password
+      type: password
+      label: Password
+      required: true
+      min: 8
+    - name: confirm
+      type: password
+      label: Repeat the password
+      required: true
+  rules:
+    - field: confirm
+      message: The passwords differ
+      $if!: value("confirm") != null and value("confirm") != value("password")
