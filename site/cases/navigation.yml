@@ -1,0 +1,24 @@
+# rules/ui/navigation.yml
+$extends: scripted-yaml/navigation-ui
+
+$vars:
+  user: { about: The signed-in user. }
+  features: { about: Feature flags of the team. }
+
+$replace:
+  menu:
+    - label: Dashboard
+      path: /
+    - label: Projects
+      path: /projects
+    - label: Reports
+      path: /reports
+      $if!: vars.features.reports
+    - label: Admin
+      $if!: vars.user.role = "admin"
+      items:
+        - label: Users
+          path: /admin/users
+        - label: Billing
+          path: /admin/billing
+          $if!: vars.user.owner

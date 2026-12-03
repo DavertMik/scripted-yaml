@@ -1,0 +1,16 @@
+# rules/notifications/invoice-paid.yml
+$vars:
+  user: { about: Who receives it, with their settings. }
+  invoice: { about: The paid invoice. }
+
+large!: vars.invoice.amount >= 1000
+
+channels:
+  - name: mail
+  - name: sms
+    $if!: |
+      vars.user.phone != null
+      and (large or vars.user.sms_receipts)
+
+subject: 'Invoice #{{ vars.invoice.number }} is paid'
+sms: 'Paid: {{ vars.invoice.amount }} {{ vars.invoice.currency }}. Thank you!'
