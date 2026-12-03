@@ -8,7 +8,7 @@ the formulas.
 $ scripted-yaml templates
 scripted-yaml/forms             Forms: fields with types, labels and tooltips, tabs, and the errors for the values entered.
 scripted-yaml/navigation-ui     Navigation: a menu with dropdowns, and from it the current page, the breadcrumbs and the sitemap.
-scripted-yaml/state-machine     A state machine: states, guarded events, effects. The application keeps the state and runs the effects.
+scripted-yaml/state-machine     A state machine: states, events with guards, jobs. The application keeps the state and dispatches the jobs.
 ```
 
 Each template is one YAML file in [`templates/`](../templates), written in the same language as
@@ -22,7 +22,7 @@ three parts matter:
 
 | In your file | What it does |
 |---|---|
-| a part the template leaves empty | is written as it is: `states`, `on`, `menu`, `fields`. A key that is empty in the base (`states:`, `[]`, `{}`) needs no `$replace` |
+| a part the template leaves empty | is written as it is: `states`, `events`, `menu`, `fields`. A key that is empty in the base (`states:`, `[]`, `{}`) needs no `$replace` |
 | `$replace:` | overwrites a part the template fills itself, such as one of its formulas |
 | `$schema:` | is merged into the template's: a type of yours (`FieldType: [...]`) takes the place of the template's, and your `optional: [...]` adds fields |
 | `$vars:` | adds the variables your conditions read, and gives defaults |
@@ -35,32 +35,40 @@ $extends: scripted-yaml/state-machine
 $schema:
   optional: [flips]
 
-states:
-  on:
-    flip: off
-  off:
-    flip: on
+states: [on, off]
+
+events:
+  flip:
+    from(on): off
+    from(off): on
 
 $add:
-  flips!: count(get entries(states))
+  flips!: count(states)
 ```
 
 A formula of the template is changed the same way as a field: `$replace: { error!: … }`.
 
 ## `scripted-yaml/state-machine`
 
-The application keeps the current state, passes it in with the event, stores `next` and runs the
-effects. Example: [`examples/order-states.yml`](../examples/order-states.yml).
+The application keeps the state, passes it in with the event, saves `to` and dispatches the jobs in
+`effects`. Example: [`examples/order-states.yml`](../examples/order-states.yml). The comment at the
+top of [the template](../templates/state-machine.yml) lists the rules a file and the application follow.
 
 | You write | |
 |---|---|
-| `states` | each state, with the events it takes and the state each leads to: `pay: paid`. The first state is where the machine starts; a state with no events is final |
-| a guard | a formula in place of the target: `pay!: if vars.order.total > 0 then "paid" else null`. Null means the event is not allowed now |
-| `$functions` | the jobs your effects call, passed by the application: `sendReceipt(order):` |
-| `on` | per state, the job for entering it: `paid!: sendReceipt(vars.order)`; under `_`, the job for every move: `_!: audit(vars.order, vars.event)` |
-| `$vars` | whatever your guards read |
+| `states` | every state, as a list. The first is where the machine starts |
+| `events` | per event, one line or more `from(draft, paid): cancelled`: the states it starts from and where it leads. `from(*)`: every state that is not final, but the one it leads to |
+| `when!` under an event | a guard: the event happens only when it is true. Null stops it, as false does |
+| `do!` under an event | the job of the event, or a list of jobs; under `_any`, the job of every event |
+| `enter`, `exit` | per state, the job for entering it or leaving it; `_any!` for every state |
+| `$functions` | the jobs your formulas call, passed by the application: `sendReceipt(order):` |
+| `$vars` | whatever your guards and jobs read |
 
-Every target must be a state under `states`; `resolve` refuses a machine where one is not.
+Formulas read `event`, `from` (the state now) and `to` (the state after the event), not `vars.state`
+or `vars.event`. A formula under `events` cannot read `to`, since it decides `to`: a job that needs the
+state reached goes under `enter`. A state no `from(...)` names is final. Every target, every state
+in `from(...)` and every key of `enter` and `exit` must be under `states`; `resolve` refuses a machine
+where one is not.
 
 | You pass | |
 |---|---|
@@ -70,18 +78,18 @@ Every target must be a state under `states`; `resolve` refuses a machine where o
 
 | You get | |
 |---|---|
-| `current` | the state now |
-| `allowed` | the events the state takes now, guards applied |
-| `changed` | whether the event moves the machine |
-| `next` | the state after the event; the same state when it is refused |
-| `final` | no event leaves `next` |
+| `event`, `from` | the event, and the state now |
+| `to` | the state after the event: the one to save. The state now when the event is refused |
+| `moved` | whether the event happened |
+| `allowed` | the events that can happen now, guards applied |
+| `final` | no event leaves `to` |
 | `error` | `"Cannot pay from draft"` when the event is refused, else null |
-| `effects` | when the machine moves: the job of `on` for `next`, then the one of `_`. Dispatch them after storing `next` |
+| `effects` | when the event happened: `exit` of `from`, the event's `do`, `_any`'s `do`, `enter` of `to`. `exit` and `enter` only when the state changes. Dispatch them after saving `to` |
 
-Limits: a state passed in that is not under `states` is not an error, it gives `allowed: []`. An
-effect is tied to the state entered, not to the event; to run something on one event only, give
-that event its own target state. A function you pass only builds a job: `resolve` calls it,
-so it must be synchronous and must not do the work itself.
+Limits: a state passed in that is not under `states` is not an error, it gives `allowed: []`. Every
+job is built on every resolve, whether its event happened or not, so a job formula must not fail
+when `event` is null. A function you pass only builds a job: `resolve` calls it, so it must be
+synchronous and must not do the work itself.
 
 ## `scripted-yaml/navigation-ui`
 
@@ -155,4 +163,4 @@ path: `$extends: ./templates/wizard.yml`. Write it as the bundled ones are writt
 In formulas over items that may lack a field, read it with `dig(item, "path")`, which gives
 null; `item.path` fails on an item without one.
 To read a key known only when the formula runs, such as the current state, write
-`dig(map, key)`, the built-in the state machine uses: `dig(states, current)`.
+`dig(map, key)`, the built-in the state machine uses: `dig(events, event)`.

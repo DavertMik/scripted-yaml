@@ -551,17 +551,18 @@ starts with `scripted-yaml/` names one of them, not a file beside this one:
 ```yaml
 $extends: scripted-yaml/state-machine
 
-states:
-  draft:
-    pay: paid
-  paid:
+states: [draft, paid]
+
+events:
+  pay:
+    from(draft): paid
 ```
 
 A template brings a schema and formulas and leaves empty the parts the file
 fills. A plain key whose value in the base is empty (`states:`, `[]`, `{}`) is
 written in the patch as it is, with no `$replace`, plain, as a formula or marked. There are three: `state-machine`, `navigation-ui` and
-`forms`; the comment at the top of each says what a file writes and what it
-gets. A name that is not a template is an error that lists them.
+`forms`; the comment at the top of each says what a file writes, what it
+gets, and the rules the file and the application that uses it follow. A name that is not a template is an error that lists them.
 
 Shared bases that are not patched item by item (`extends: _javascript`,
 `common.yml`) keep the rule they have today: maps merge key by key, scalars

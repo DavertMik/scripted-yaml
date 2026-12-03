@@ -362,13 +362,14 @@ the formulas. `scripted-yaml templates` lists them; each is one readable file in
 
 | Template | You write | You get |
 |---|---|---|
-| `scripted-yaml/state-machine` | states with their events, guards, effects | `allowed`, `next`, `changed`, `final`, `error`, the effects to run |
+| `scripted-yaml/state-machine` | states, events with guards, jobs on events and on entering or leaving a state | `to`, `moved`, `allowed`, `final`, `error`, the jobs to dispatch |
 | `scripted-yaml/navigation-ui` | a menu, with dropdowns up to three levels | `pages`, `active`, `current`, `breadcrumbs`, `sitemap` |
 | `scripted-yaml/forms` | fields with types, labels and tooltips, tabs, rules | `errors`, `valid`, `steps` (fields and error count per tab) |
 
 ### State machine: the life of an order
 
-The application keeps the current state, passes it in with the event, and runs the effects it gets back.
+The application keeps the state, passes it in with the event, saves the state it gets back and
+dispatches the jobs.
 
 ```yaml
 $extends: scripted-yaml/state-machine
@@ -383,38 +384,44 @@ $functions:
   refundPayment(order):
   audit(order, event):
 
-# Each state lists the events it takes and where they lead.
-# A formula is a guard: null means "not now".
-states:
-  draft:
-    pay!: if vars.order.total > 0 then "paid" else null
-    cancel: cancelled
-  paid:
-    ship!: if vars.order.in_stock then "shipped" else null
-    cancel: refunded
-  shipped:
-    deliver: delivered
-    return: refunded
-  delivered:
-  cancelled:
-  refunded:
+states: [draft, paid, shipped, delivered, cancelled, refunded]
 
-# The job to dispatch on entering a state; `_` on every move.
-on:
+# Each event: the states it starts from, where it leads, and a guard when it needs one.
+events:
+  pay:
+    from(draft): paid
+    when!: vars.order.total > 0
+  ship:
+    from(paid): shipped
+    when!: vars.order.in_stock
+  deliver:
+    from(shipped): delivered
+  cancel:
+    from(draft): cancelled
+    from(paid): refunded
+  return:
+    from(shipped): refunded
+  _any:
+    do!: audit(vars.order, event)
+
+# The job for entering a state, whichever event led there.
+enter:
   paid!: sendReceipt(vars.order)
   refunded!: refundPayment(vars.order)
-  _!: audit(vars.order, vars.event)
 ```
 
-- **A state lists its events**: `pay: paid` moves from `draft` to `paid`. A state with no events is final.
-- **A guard is a formula** that gives the next state, or null while the event is not allowed, so `allowed` never offers it.
-- **Every target must be a state**: with `deliver: delivred`, `resolve` refuses the machine.
-- **`on` says what to do on entering a state**, and `_` on every move. The jobs come from declared functions: `$functions` lists them, and `validate` rejects a name it does not list. The application passes them to `resolve`; each returns a job, and the application dispatches the jobs in `effects` after it stores the new state.
+- **An event lists where it starts and where it leads**: `from(draft): paid`. One line may name several states, `from(draft, paid)`, and `from(*)` means every state that is not final. A state no event starts from is final.
+- **An event leads to different states from different states**: `cancel` goes to `cancelled` from a draft and to `refunded` from a paid order.
+- **`when!` is a guard**: the event happens only when it is true, so `allowed` never offers it otherwise.
+- **Jobs**: `do!` under an event, `do!` under `_any` for every event, and `enter` or `exit` for a state, `_any!` for every state. They come from declared functions: `$functions` lists them, and `validate` rejects a name it does not list. The application passes them to `resolve`; each returns a job.
+- **Formulas read `event`, `from` and `to`**, not `vars.state`. A formula under `events` cannot read `to`, since it decides it.
+- **Every state named must be under `states`**: with `from(shipped): delivred`, `resolve` refuses the machine.
 
-For a draft order of 50 and the event `pay`, the result holds `allowed: ['pay', 'cancel']`,
-`changed: true`, `next: 'paid'`, `final: false`, `error: null` and the jobs returned by `sendReceipt`
-and `audit`. For an empty order `pay` is not allowed: `next` stays `draft`, `effects`
-is empty and `error` is "Cannot pay from draft".
+For a draft order of 50 and the event `pay`, the result holds `from: 'draft'`, `to: 'paid'`,
+`moved: true`, `allowed: ['pay', 'cancel']`, `final: false`, `error: null` and in `effects` the jobs
+returned by `audit` and `sendReceipt`. For an empty order `pay` is refused: `to` stays `draft`,
+`effects` is empty and `error` is "Cannot pay from draft". The rules the file and the application
+follow are the comment at the top of [the template](templates/state-machine.yml).
 
 ### Navigation: a menu, its breadcrumbs and sitemap
 
