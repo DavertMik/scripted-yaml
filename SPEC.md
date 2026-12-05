@@ -110,6 +110,7 @@ and removes none; it adds ten text functions, listed below. `docs/examples/` hol
 | Text functions | `starts with(text, "a")`, `string join(list, ", ")` |
 | Text functions the library adds | `trim`, `lowercase`, `uppercase`, `capitalize`, `slug`, `snakecase`, `kebabcase`, `camelcase`, `pascalcase`, `titlecase` |
 | Display functions the library adds | `plural(n, "commit")`: "1 commit", "3 commits"; `sentence(list)`: "a, b and c"; `truncate(text, 20)`; `fixed(n, 2)`: "12.50"; `grouped(n, 2)`: "1,234.50"; `ordinal(n)`: "3rd"; `relative(when)`: "3 days ago" |
+| Value functions the library adds | `presence(a, b, …)`: the first value that is not null, blank text or empty; `positive(typed, 200)`: the whole number typed, at least 1, else the default; `number(text)` made lenient: `number("12 tests")` is 12 |
 | Map function the library adds | `dig(map, key)`: `get value(map, key)`, for a key known only at run time |
 | Calls | `fileExists("a.yml")`, an imported function (3.7); always with brackets |
 | Named steps | `{ a: 1, b: a + 1 }.b` |
@@ -154,6 +155,15 @@ form of any other word.
 `relative(when)` measures from now unless a second argument gives the moment
 to measure from; it takes a FEEL date or date and time, an ISO text or a JS
 `Date`. A date counts in whole days.
+
+`presence(a, b, …)` gives the first of its values that is present, as Rails'
+`presence`: not null, not blank text, not an empty list or map; `false` and `0`
+are present. `positive(value, default)` reads a count a person typed: the whole
+number in it (as the lenient `number` finds it, rounded down), at least 1, or
+the default when there is none. `number` is the one FEEL function the library replaces: it keeps
+FEEL's parameters and results for numeric text, and also takes a number, and
+gives the first number in other text (`"12 tests"` is 12, `"~5"` is 5). Text
+without a number, and empty text, give null where FEEL gives an error and 0.
 
 `docs/functions.md` lists every built-in, FEEL's and these, with a tested
 example of each.
