@@ -286,6 +286,7 @@ export class ValueFunctions {
     if (typeof from === 'number') return Number.isFinite(from) ? from : null;
     if (typeof from !== 'string') return null;
     if ((grouping != null && typeof grouping !== 'string') || (decimal != null && typeof decimal !== 'string')) return null;
+    if (grouping && grouping === decimal) return null;
     let text = from;
     if (grouping) text = text.split(grouping).join('');
     if (decimal && decimal !== '.') text = text.split('.').join('#').split(decimal).join('.');
