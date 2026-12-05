@@ -187,6 +187,59 @@ exit:
   });
 });
 
+describe('an event that keeps the state: `_same`', () => {
+  const scripted = new ScriptedYaml();
+  const machine = `$extends: scripted-yaml/state-machine
+states: [queued, running, passed, failed, deleted]
+events:
+  start:
+    from(queued): running
+  fail:
+    from(queued, running): failed
+  pass:
+    from(running): passed
+  delete:
+    from(passed, failed): deleted
+  edit:
+    from(passed, failed): _same
+    do!: '"edit"'
+  save:
+    from(*): _same
+exit:
+  _any!: '"exit " + from'
+`;
+  const resolve = async (state: string, event?: string) => (await scripted.loadText(machine, { file: 'runs.yml' })).resolve({ vars: { state, event } });
+
+  test('the file has no problems', async () => {
+    expect(await scripted.validateText(machine, { file: 'runs.yml' })).toEqual([]);
+  });
+
+  test('one line keeps each state it names: no exit, no enter', async () => {
+    expect(await resolve('failed', 'edit')).toMatchObject({ to: 'failed', moved: true, effects: ['edit'], error: null });
+    expect(await resolve('passed', 'edit')).toMatchObject({ to: 'passed', moved: true });
+    expect((await resolve('running', 'edit')).error).toBe('Cannot edit from running');
+  });
+
+  test('from(*): _same keeps every state that is not final', async () => {
+    for (const state of ['queued', 'running', 'passed', 'failed']) expect(await resolve(state, 'save')).toMatchObject({ to: state, moved: true });
+    expect(await resolve('deleted')).toMatchObject({ allowed: [], final: true });
+  });
+
+  test('`from(passed, failed)!: from` keeps the state too, as a formula; `from(*)!: from` matches nothing', async () => {
+    const formula = machine.replace('from(passed, failed): _same', 'from(passed, failed)!: from');
+    const document = await scripted.loadText(formula, { file: 'runs.yml' });
+    expect(document.resolve({ vars: { state: 'failed', event: 'edit' } })).toMatchObject({ to: 'failed', moved: true, effects: ['edit'] });
+    const star = await scripted.loadText(machine.replace('from(*): _same', 'from(*)!: from'), { file: 'runs.yml' });
+    expect(star.resolve({ vars: { state: 'queued', event: 'save' } }).error).toBe('Cannot save from queued');
+  });
+
+  test('a line that keeps the state does not make it a state to leave', async () => {
+    const kept = machine.replace('  delete:\n    from(passed, failed): deleted\n', '');
+    const document = await scripted.loadText(kept, { file: 'runs.yml' });
+    expect(document.resolve({ vars: { state: 'passed' } })).toMatchObject({ allowed: ['edit'], final: true });
+  });
+});
+
 describe('validation of a state machine', () => {
   const scripted = new ScriptedYaml();
   const vars = { order: { total: 50, in_stock: true } };
