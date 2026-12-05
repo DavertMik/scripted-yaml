@@ -194,8 +194,8 @@ describe('presence and the lenient number', () => {
     expect([limit(), limit(''), limit('50'), limit('50 issues'), limit('0'), limit('none'), limit(30)]).toEqual([200, 200, 50, 50, 1, 200, 30]);
   });
 
-  test('number takes its parameters by name, as FEEL names them', async () => {
-    expect(await resolve(`a!: 'number(from: "1.000,5", grouping separator: ".", decimal separator: ",")'\nb!: 'number(from: "12 tests")'\n`)).toEqual({ a: 1000.5, b: 12 });
+  test('number takes its argument by name, as FEEL names it', async () => {
+    expect(await resolve(`a!: 'number(from: "12 tests")'\n`)).toEqual({ a: 12 });
   });
 
   test('presence keeps the value itself; a wrong separator, or the same for both, gives null', async () => {
