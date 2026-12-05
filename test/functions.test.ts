@@ -198,8 +198,8 @@ describe('presence and the lenient number', () => {
     expect(await resolve(`a!: 'number(from: "1.000,5", grouping separator: ".", decimal separator: ",")'\nb!: 'number(from: "12 tests")'\n`)).toEqual({ a: 1000.5, b: 12 });
   });
 
-  test('presence keeps the value itself, and a wrong separator gives null', async () => {
-    expect(await resolve(`a!: 'presence({}, { x: 1 }).x'\nb!: number("12", 5)\nc!: presence()\n`)).toEqual({ a: 1, b: null, c: null });
+  test('presence keeps the value itself; a wrong separator, or the same for both, gives null', async () => {
+    expect(await resolve(`a!: 'presence({}, { x: 1 }).x'\nb!: number("12", 5)\nc!: presence()\nd!: number("1,000.21", ".", ".")\n`)).toEqual({ a: 1, b: null, c: null, d: null });
   });
 
   test('$functions may not take the name of either', async () => {
