@@ -240,11 +240,12 @@ class Moment {
 
 /**
  * Functions for values that may be missing or typed by a person: `presence(a, b, …)` is the first value that is there,
- * and `number` replaces FEEL's own with one that also finds the number in text such as "12 tests".
+ * `positive(typed, 200)` a count of at least 1 with a default, and `number` replaces FEEL's own with one that also finds the number in text such as "12 tests".
  */
 export class ValueFunctions {
   private static readonly table = new Map<string, { params?: string; call: (...args: unknown[]) => unknown }>([
     ['presence', { params: 'a, b', call: (...values) => ValueFunctions.presence(values) }],
+    ['positive', { params: 'value, default', call: (value, fallback) => ValueFunctions.positive(value, fallback) }],
     ['number', { call: ValueFunctions.withParams((from, grouping, decimal) => ValueFunctions.number(from, grouping, decimal), ['from', 'grouping separator', 'decimal separator']) }],
   ]);
 
@@ -268,6 +269,12 @@ export class ValueFunctions {
   /** The first value that is present, as Rails' `presence`: not null, not blank text, not an empty list or map. False is present. */
   private static presence(values: unknown[]): unknown {
     return values.find((value) => !ValueFunctions.blank(value)) ?? null;
+  }
+
+  /** `positive(typed, 200)`: the whole number in what a person typed, at least 1, or the default when there is none. */
+  private static positive(value: unknown, fallback: unknown): unknown {
+    const found = ValueFunctions.number(value, null, null);
+    return found === null ? (fallback ?? null) : Math.max(1, Math.floor(found));
   }
 
   private static blank(value: unknown): boolean {

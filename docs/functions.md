@@ -200,7 +200,22 @@ when none is. Write `presence(vars.URL, vars.DEPLOY_URL)`, not `if vars.URL != n
 | `presence(0, 5)` | `0` |
 | `presence(false, true)` | `false` |
 | `presence(null, null)` | `null` |
-| `max(1, floor(presence(number("12.7 issues"), 200)))` | `12` |
+
+`positive(value, default)` reads a count a person typed: the whole number in it, at least 1, or the
+default when there is none. It has no upper limit. Write `positive(vars.LIMIT, 200)`, not a chain of
+`max`, `floor` and `presence`.
+
+| Call | Result |
+|---|---|
+| `positive("50 issues", 200)` | `50` |
+| `positive(50, 200)` | `50` |
+| `positive("12.7", 200)` | `12` |
+| `positive("0", 200)` | `1` |
+| `positive("-5", 200)` | `1` |
+| `positive("5000", 200)` | `5000` |
+| `positive(null, 200)` | `200` |
+| `positive("none", 200)` | `200` |
+| `positive(null)` | `null` |
 
 ## Dates and times
 

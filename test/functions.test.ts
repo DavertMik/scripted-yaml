@@ -188,10 +188,10 @@ describe('built-in display functions', () => {
 });
 
 describe('presence and the lenient number', () => {
-  test('a count typed by a person, with a default and a floor', async () => {
-    const document = await scripted.loadText('$vars:\n  LIMIT: { optional: true }\nlimit!: max(1, floor(presence(number(vars.LIMIT), 200)))\n', { file: 'x.yml' });
+  test('a count typed by a person: positive, with a default and no upper limit', async () => {
+    const document = await scripted.loadText('$vars:\n  LIMIT: { optional: true }\nlimit!: positive(vars.LIMIT, 200)\n', { file: 'x.yml' });
     const limit = (LIMIT?: unknown) => document.resolve({ vars: LIMIT === undefined ? {} : { LIMIT } }).limit;
-    expect([limit(), limit(''), limit('50'), limit('50 issues'), limit('0'), limit('none'), limit(30)]).toEqual([200, 200, 50, 50, 1, 200, 30]);
+    expect([limit(), limit(''), limit('50'), limit('50 issues'), limit('12.7'), limit('0'), limit('-5'), limit('none'), limit(30), limit('5000')]).toEqual([200, 200, 50, 50, 12, 1, 1, 200, 30, 5000]);
   });
 
   test('number takes its argument by name, as FEEL names it', async () => {

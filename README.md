@@ -40,7 +40,7 @@ We selected YAML because it is readable and compact (no curly braces, no types).
 - Vars as `$vars` key - to declare set of required variables
 - Schema `$schema` (inline) or used in multiple files via `$dsl`
 - Functions obtained from application or declared internally
-- Built-in text functions: `slug`, `trim`, `lowercase`, `uppercase`, `capitalize`, `snakecase`, `kebabcase`, `camelcase`, `pascalcase`, `titlecase`; display functions `plural(n, "commit")`, `sentence(list)`, `truncate(text, n)`, `fixed(n, 2)`, `grouped(n, 2)`, `ordinal(n)`, `relative(date)`; `presence(a, b, …)`, the first value that is not null or blank; a lenient `number("12 tests")`; and `dig(map, key)` for a key known at run time
+- Built-in text functions: `slug`, `trim`, `lowercase`, `uppercase`, `capitalize`, `snakecase`, `kebabcase`, `camelcase`, `pascalcase`, `titlecase`; display functions `plural(n, "commit")`, `sentence(list)`, `truncate(text, n)`, `fixed(n, 2)`, `grouped(n, 2)`, `ordinal(n)`, `relative(date)`; `presence(a, b, …)`, the first value that is not null or blank; `positive(typed, 200)`, a typed count of at least 1 with a default; a lenient `number("12 tests")`; and `dig(map, key)` for a key known at run time
 
 ## Brief
 

@@ -77,7 +77,7 @@ Leave out: a key nobody reads, a function called once, `$import` of a helper a f
 
 **Text transformations stay in JS.** A slug, a case change, a regular expression that cleans a
 value: none is a business rule, and its owner never edits it. Use a built-in (`slug`, `trim`,
-`lowercase`, `uppercase`, `capitalize`, `snakecase`, `kebabcase`, `camelcase`, `pascalcase`, `titlecase`, and for counts and lists `plural`, `sentence`, `truncate`, `fixed`, `grouped`, `ordinal`, `relative`, `presence`, a lenient `number`); for anything else declare
+`lowercase`, `uppercase`, `capitalize`, `snakecase`, `kebabcase`, `camelcase`, `pascalcase`, `titlecase`, and for counts and lists `plural`, `sentence`, `truncate`, `fixed`, `grouped`, `ordinal`, `relative`, `presence`, `positive`, a lenient `number`); for anything else declare
 the function under `$functions` without `!` and pass it from the code, or pass the finished value
 as a variable. Never a `$functions` formula made of nested `replace(…)`.
 
