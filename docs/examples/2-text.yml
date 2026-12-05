@@ -49,9 +49,6 @@ examples:
   - about: A pattern (regular expression).
     feel: matches(vars.GIT_BRANCH, "^release/\d+\.\d+$")
     result: true
-  - about: Cutting text with a host function.
-    feel: truncate(title, 40)
-    result: A very long product title that certainly…
   - about: Is set and starts with. Check for null first when the variable may be unset.
     feel: vars.GIT_BRANCH != null and starts with(vars.GIT_BRANCH, "release/")
     result: true

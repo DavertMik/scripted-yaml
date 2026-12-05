@@ -77,7 +77,7 @@ Leave out: a key nobody reads, a function called once, `$import` of a helper a f
 
 **Text transformations stay in JS.** A slug, a case change, a regular expression that cleans a
 value: none is a business rule, and its owner never edits it. Use a built-in (`slug`, `trim`,
-`lowercase`, `uppercase`, `capitalize`, `snakecase`, `kebabcase`, `camelcase`, `pascalcase`, `titlecase`); for anything else declare
+`lowercase`, `uppercase`, `capitalize`, `snakecase`, `kebabcase`, `camelcase`, `pascalcase`, `titlecase`, and for counts and lists `plural`, `sentence`, `truncate`, `fixed`, `grouped`, `ordinal`, `relative`); for anything else declare
 the function under `$functions` without `!` and pass it from the code, or pass the finished value
 as a variable. Never a `$functions` formula made of nested `replace(…)`.
 
@@ -88,20 +88,17 @@ as a variable. Never a `$functions` formula made of nested `replace(…)`.
 point. When a file grows past 150 lines, in this order:
 
 1. Move back to code what its owner never changes (step 1).
-2. Unify what repeats (step 2): a table and one formula for ten near-equal keys. 
+2. Unify what repeats (step 2): a table and one formula for ten near-equal keys.
 3. Only then split, and by rule, not by kind: `pricing.yml` and `shipping.yml`, each whole and
-   resolved on its own. Not `pricing-data.yml` and `pricing-formulas.yml`.   
+   resolved on its own. Not `pricing-data.yml` and `pricing-formulas.yml`.
 
-Prefer simplicity and expressiveness over schema strictness. 
-Avoid neadless keys if they keep the same values. In this example label for Chrome makes sense but for Safari and Firefox it just duplicates value
+Prefer simplicity and expressiveness over schema strictness: drop a key that only repeats another.
+Below, the label of Chrome says something; those of Safari and Firefox only repeat the value.
 
-```
-- value: chrome
-  label: Chrome / Edge
-- value: safari
-  label: Safari
-- value: firefox
-  label: Firefox
+```yaml
+- { value: chrome, label: Chrome / Edge }
+- { value: safari, label: Safari }
+- { value: firefox, label: Firefox }
 ```
 
 When one rule needs another's result, import it: `$import: { ./pricing.yml: pricing }`, then

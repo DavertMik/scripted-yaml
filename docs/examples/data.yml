@@ -3,7 +3,6 @@
 #   fileExists(path)      true for "coverage.tests.yml" only
 #   glob(path, pattern)   true when the path matches the glob pattern
 #   ownerOf(service)      the team that owns a service: "checkout" -> "payments"
-#   truncate(text, n)     cuts to n characters and adds "…"
 
 vars:
   method: GET
@@ -22,7 +21,6 @@ prerequisites:
   testomatio: false
   local: true
 
-title: A very long product title that certainly goes past forty characters
 
 cart:
   subtotal: 103

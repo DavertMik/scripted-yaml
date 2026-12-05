@@ -5,7 +5,7 @@ one the file defines or declares under `$functions`, or imports with `$import` (
 
 Two kinds are built in:
 
-- **One-word functions** that scripted-yaml adds: `slug`, `snakecase`, `trim`, `dig`. Prefer these.
+- **One-word functions** that scripted-yaml adds: `slug`, `snakecase`, `trim`, `plural`, `dig`. Prefer these.
 - **FEEL's own functions**, which come with the `feelin` package. Many have names of two or more
   words, written with spaces: `starts with(a, b)`, `string join(list, ", ")`. The spaces are part
   of the name.
@@ -33,6 +33,45 @@ Added by scripted-yaml. Each takes one text and gives null for anything that is 
 | `camelcase("order line_items")` | `"orderLineItems"` |
 | `pascalcase("order line_items")` | `"OrderLineItems"` |
 | `titlecase("order line_items")` | `"Order Line Items"` |
+
+## Display: one word
+
+Added by scripted-yaml for the words a message shows around a number or a list. Each gives null for a value of
+the wrong type. Write `plural(n, "commit")`, not `if n = 1 then "1 commit" else string(n) + " commits"`.
+`plural` knows English plurals; give the plural form as a third argument for any other word. A count of
+zero is still a count: `if n > 0 then "Push " + plural(n, "commit") else "Push"`.
+
+`relative(when)` says when a moment is, seen from now: "5 minutes ago", "yesterday", "in 3 days". It takes a
+FEEL date or date and time, an ISO text, or a JS `Date` the application passes; a second argument replaces now.
+A date counts in whole days. A date and time without a zone is read in the zone of the other side, else the
+system's. Without a second argument the result changes as time passes, as `now()` does.
+
+| Call | Result |
+|---|---|
+| `plural(1, "commit")` | `"1 commit"` |
+| `plural(3, "commit")` | `"3 commits"` |
+| `plural(0, "commit")` | `"0 commits"` |
+| `plural(2, "category")` | `"2 categories"` |
+| `plural(2, "child")` | `"2 children"` |
+| `plural(2, "Stück", "Stück")` | `"2 Stück"` |
+| `sentence(["NL", "BE", "DE"])` | `"NL, BE and DE"` |
+| `sentence(["card", "paypal"], "or")` | `"card or paypal"` |
+| `sentence(["NL"])` | `"NL"` |
+| `truncate("Summer Sale: 50% off everything", 12)` | `"Summer Sale…"` |
+| `truncate("Summer Sale", 12)` | `"Summer Sale"` |
+| `fixed(12.5, 2)` | `"12.50"` |
+| `fixed(2.345, 0)` | `"2"` |
+| `grouped(1234567.5, 2)` | `"1,234,567.50"` |
+| `grouped(1234567)` | `"1,234,567"` |
+| `ordinal(1)` | `"1st"` |
+| `ordinal(22)` | `"22nd"` |
+| `ordinal(13)` | `"13th"` |
+| `relative(date("2026-11-22"), date("2026-11-25"))` | `"3 days ago"` |
+| `relative(date("2026-11-24"), date("2026-11-25"))` | `"yesterday"` |
+| `relative(date("2026-12-28"), date("2026-11-25"))` | `"next month"` |
+| `relative(date and time("2026-11-25T14:25:00"), date and time("2026-11-25T14:30:00"))` | `"5 minutes ago"` |
+| `relative("2026-11-27T14:30:00Z", "2026-11-25T14:30:00Z")` | `"in 2 days"` |
+| `relative(today())` | `"today"` |
 
 ## Text: from FEEL
 
