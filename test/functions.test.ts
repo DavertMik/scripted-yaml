@@ -166,15 +166,15 @@ describe('built-in display functions', () => {
     });
   });
 
-  test('relative reads a JS Date or an ISO text the application passes, measured from now', async () => {
+  test('relative reads a JS Date the application passes, measured from now', async () => {
     const document = await scripted.loadText('$vars:\n  pushed_at: {}\nwhen: Pushed {{ relative(vars.pushed_at) }}\n', { file: 'x.yml' });
     expect(document.resolve({ vars: { pushed_at: new Date(Date.now() - 3 * 86400000) } })).toEqual({ when: 'Pushed 3 days ago' });
-    expect(document.resolve({ vars: { pushed_at: new Date(Date.now() - 5 * 60000).toISOString() } })).toEqual({ when: 'Pushed 5 minutes ago' });
+    expect(document.resolve({ vars: { pushed_at: new Date(Date.now() - 5 * 60000) } })).toEqual({ when: 'Pushed 5 minutes ago' });
     expect(document.resolve({ vars: { pushed_at: new Date(Date.now() + 2 * 3600000) } })).toEqual({ when: 'Pushed in 2 hours' });
   });
 
-  test('relative compares a zoned moment with one in another zone', async () => {
-    expect(await resolve('x!: relative(date and time("2026-11-25T14:30:00@Europe/Kyiv"), "2026-11-25T14:30:00Z")\n')).toEqual({ x: '2 hours ago' });
+  test('relative compares a moment with an offset with one in another, and reads ISO text', async () => {
+    expect(await resolve('x!: relative(date and time("2026-11-25T14:30:00+02:00"), "2026-11-25T14:30:00Z")\ny!: relative("2026-11-25T14:00:00.000Z", "2026-11-25T14:30:00Z")\n')).toEqual({ x: '2 hours ago', y: '30 minutes ago' });
   });
 
   test('truncate counts characters, not code units, and drops the space before the ellipsis', async () => {
