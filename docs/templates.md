@@ -57,7 +57,7 @@ top of [the template](../templates/state-machine.yml) lists the rules a file and
 | You write | |
 |---|---|
 | `states` | every state, as a list. The first is where the machine starts |
-| `events` | per event, one line or more `from(draft, paid): cancelled`: the states it starts from and where it leads. `from(*)`: every state that is not final, but the one it leads to |
+| `events` | per event, one line or more `from(draft, paid): cancelled`: the states it starts from and where it leads. `from(*)`: every state that is not final, but the one it leads to. `_same` as the target keeps the state: `from(passed, failed): _same` |
 | `when!` under an event | a guard: the event happens only when it is true. Null stops it, as false does |
 | `do!` under an event | the job of the event, or a list of jobs; under `_any`, the job of every event |
 | `enter`, `exit` | per state, the job for entering it or leaving it; `_any!` for every state |
@@ -66,7 +66,7 @@ top of [the template](../templates/state-machine.yml) lists the rules a file and
 
 Formulas read `event`, `from` (the state now) and `to` (the state after the event), not `vars.state`
 or `vars.event`. A formula under `events` cannot read `to`, since it decides `to`: a job that needs the
-state reached goes under `enter`. A state no `from(...)` names is final. Every target, every state
+state reached goes under `enter`. A state no `from(...)` leads out of is final: a line to `_same`, or to the state itself, does not count. Every target, every state
 in `from(...)` and every key of `enter` and `exit` must be under `states`; `resolve` refuses a machine
 where one is not.
 
