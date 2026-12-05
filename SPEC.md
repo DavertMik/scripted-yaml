@@ -109,6 +109,7 @@ and removes none; it adds ten text functions, listed below. `docs/examples/` hol
 | Loops | `for item in list return item.price * item.qty`, `some item in list satisfies …`, `every …` |
 | Text functions | `starts with(text, "a")`, `string join(list, ", ")` |
 | Text functions the library adds | `trim`, `lowercase`, `uppercase`, `capitalize`, `slug`, `snakecase`, `kebabcase`, `camelcase`, `pascalcase`, `titlecase` |
+| Display functions the library adds | `plural(n, "commit")`: "1 commit", "3 commits"; `sentence(list)`: "a, b and c"; `truncate(text, 20)`; `fixed(n, 2)`: "12.50"; `grouped(n, 2)`: "1,234.50"; `ordinal(n)`: "3rd"; `relative(when)`: "3 days ago" |
 | Map function the library adds | `dig(map, key)`: `get value(map, key)`, for a key known only at run time |
 | Calls | `fileExists("a.yml")`, an imported function (3.7); always with brackets |
 | Named steps | `{ a: 1, b: a + 1 }.b` |
@@ -130,6 +131,29 @@ text. Case changes come from the `change-case` package and `slug` from
 | `camelcase("order line_items")` | `"orderLineItems"` |
 | `pascalcase("order line_items")` | `"OrderLineItems"` |
 | `titlecase("order line_items")` | `"Order Line Items"` |
+
+Seven display functions give the words a message shows around a number or
+a list, so that a file does not spell `if n = 1 then … else …` out for each
+count. Each gives null for a value of the wrong type. English plurals come
+from the `pluralize` package; a third argument to `plural` gives the plural
+form of any other word.
+
+| Call | Result |
+|---|---|
+| `plural(1, "commit")` | `"1 commit"` |
+| `plural(3, "commit")` | `"3 commits"` |
+| `plural(2, "person", "people")` | `"2 people"` |
+| `sentence(["card", "paypal", "cash"])` | `"card, paypal and cash"` |
+| `sentence(["card", "paypal"], "or")` | `"card or paypal"` |
+| `truncate("Summer Sale: 50% off everything", 12)` | `"Summer Sale…"` |
+| `fixed(12.5, 2)` | `"12.50"` |
+| `grouped(1234567.5, 2)` | `"1,234,567.50"` |
+| `ordinal(22)` | `"22nd"` |
+| `relative(date("2026-11-22"), date("2026-11-25"))` | `"3 days ago"` |
+
+`relative(when)` measures from now unless a second argument gives the moment
+to measure from; it takes a FEEL date or date and time, an ISO text or a JS
+`Date`. A date counts in whole days.
 
 `docs/functions.md` lists every built-in, FEEL's and these, with a tested
 example of each.

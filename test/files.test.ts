@@ -397,7 +397,7 @@ describe('the files in examples/', () => {
     expect(result.discount_codes.VIP20.valid).toBe(true);
     expect(result.discount_codes.WELCOME10.valid).toBe(false);
     expect(result.discount_codes.BLACKFRIDAY.percent).toBe(35);
-    expect(result.discount_codes.FREESHIP.message).toBe('Free shipping covers parcels up to 20 kg within NL, BE, DE.');
+    expect(result.discount_codes.FREESHIP.message).toBe('Free shipping covers parcels up to 20 kg within NL, BE and DE.');
     expect(result.bundles[2]).toMatchObject({ applies: true, saving: 4 });
     expect(result.shipping.map((option: { name: string }) => option.name)).toEqual(['Standard', 'Express', 'Pickup point']);
     expect(result.shipping[1].price).toBe(0);

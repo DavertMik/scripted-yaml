@@ -52,10 +52,12 @@
     "feelin": "^8.2.2",
     "mdq-cli": "^0.1.4",
     "pathe": "^2.0.3",
+    "pluralize": "^8.0.0",
     "yaml": "^2.8.0"
   },
   "devDependencies": {
     "@types/bun": "latest",
+    "@types/pluralize": "^0.0.33",
     "typescript": "^5.6.0"
   },
   "keywords": [

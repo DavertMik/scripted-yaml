@@ -57,7 +57,7 @@ discount_codes:
     title: Free shipping
     free_shipping: true
     valid!: is_home and cart.weight <= 20
-    message: Free shipping covers parcels up to 20 kg within {{ string join(settings.home_countries, ", ") }}.
+    message: Free shipping covers parcels up to 20 kg within {{ sentence(settings.home_countries) }}.
 
   BLACKFRIDAY:
     title: 30% off everything except sale items

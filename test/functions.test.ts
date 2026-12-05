@@ -138,6 +138,55 @@ crowded!: many("*.ts")
   });
 });
 
+describe('built-in display functions', () => {
+  test('a count and its noun, without spelling out the one and the many', async () => {
+    const document = await scripted.loadText(
+      '$vars:\n  ahead: {}\nbutton!: if vars.ahead > 0 then "Push " + plural(vars.ahead, "commit") else "Push"\nsummary: Ahead by {{ plural(vars.ahead, "commit") }}\n',
+      { file: 'x.yml' },
+    );
+    expect(document.resolve({ vars: { ahead: 0 } })).toEqual({ button: 'Push', summary: 'Ahead by 0 commits' });
+    expect(document.resolve({ vars: { ahead: 1 } })).toEqual({ button: 'Push 1 commit', summary: 'Ahead by 1 commit' });
+    expect(document.resolve({ vars: { ahead: 3 } })).toEqual({ button: 'Push 3 commits', summary: 'Ahead by 3 commits' });
+  });
+
+  test('a value of the wrong type gives null', async () => {
+    expect(await resolve('a!: plural("3", "commit")\nb!: plural(3, 5)\nc!: sentence("a")\nd!: sentence(["a", null])\ne!: truncate("abc", 0)\nf!: fixed(null, 2)\ng!: fixed(1, 1.5)\nh!: grouped("1000")\ni!: ordinal(1.5)\nj!: relative("soon")\nk!: relative(5)\nl!: relative("2026-02-30")\n')).toEqual({
+      a: null,
+      b: null,
+      c: null,
+      d: null,
+      e: null,
+      f: null,
+      g: null,
+      h: null,
+      i: null,
+      j: null,
+      k: null,
+      l: null,
+    });
+  });
+
+  test('relative reads a JS Date or an ISO text the application passes, measured from now', async () => {
+    const document = await scripted.loadText('$vars:\n  pushed_at: {}\nwhen: Pushed {{ relative(vars.pushed_at) }}\n', { file: 'x.yml' });
+    expect(document.resolve({ vars: { pushed_at: new Date(Date.now() - 3 * 86400000) } })).toEqual({ when: 'Pushed 3 days ago' });
+    expect(document.resolve({ vars: { pushed_at: new Date(Date.now() - 5 * 60000).toISOString() } })).toEqual({ when: 'Pushed 5 minutes ago' });
+    expect(document.resolve({ vars: { pushed_at: new Date(Date.now() + 2 * 3600000) } })).toEqual({ when: 'Pushed in 2 hours' });
+  });
+
+  test('relative compares a zoned moment with one in another zone', async () => {
+    expect(await resolve('x!: relative(date and time("2026-11-25T14:30:00@Europe/Kyiv"), "2026-11-25T14:30:00Z")\n')).toEqual({ x: '2 hours ago' });
+  });
+
+  test('truncate counts characters, not code units, and drops the space before the ellipsis', async () => {
+    expect(await resolve('a!: truncate("😀😀😀😀", 3)\nb!: truncate("one two three", 5)\n')).toEqual({ a: '😀😀…', b: 'one…' });
+  });
+
+  test('$functions may not take the name of one', async () => {
+    const [problem] = await scripted.validateText('$functions:\n  plural(n)!: n\nx!: plural(1)\n', { file: 'x.yml' });
+    expect(problem!.message).toBe('the function "plural" has the name of a built-in function; remove it and call plural(count, word), which is built in, or give it another name');
+  });
+});
+
 describe('built-in text functions', () => {
   test('each one, called from a formula and from {{ }}', async () => {
     const result = await resolve(`
