@@ -187,6 +187,28 @@ describe('built-in display functions', () => {
   });
 });
 
+describe('presence and the lenient number', () => {
+  test('a count typed by a person, with a default and a floor', async () => {
+    const document = await scripted.loadText('$vars:\n  LIMIT: { optional: true }\nlimit!: max(1, floor(presence(number(vars.LIMIT), 200)))\n', { file: 'x.yml' });
+    const limit = (LIMIT?: unknown) => document.resolve({ vars: LIMIT === undefined ? {} : { LIMIT } }).limit;
+    expect([limit(), limit(''), limit('50'), limit('50 issues'), limit('0'), limit('none'), limit(30)]).toEqual([200, 200, 50, 50, 1, 200, 30]);
+  });
+
+  test('number takes its parameters by name, as FEEL names them', async () => {
+    expect(await resolve(`a!: 'number(from: "1.000,5", grouping separator: ".", decimal separator: ",")'\nb!: 'number(from: "12 tests")'\n`)).toEqual({ a: 1000.5, b: 12 });
+  });
+
+  test('presence keeps the value itself, and a wrong separator gives null', async () => {
+    expect(await resolve(`a!: 'presence({}, { x: 1 }).x'\nb!: number("12", 5)\nc!: presence()\n`)).toEqual({ a: 1, b: null, c: null });
+  });
+
+  test('$functions may not take the name of either', async () => {
+    const [problem] = await scripted.validateText('$functions:\n  presence(a)!: a\nx!: presence(1)\n', { file: 'x.yml' });
+    expect(problem!.message).toBe('the function "presence" has the name of a built-in function; remove it and call presence(a, b), which is built in, or give it another name');
+    expect((await scripted.validateText('$functions:\n  number(a)!: a\nx!: number(1)\n', { file: 'x.yml' }))[0]!.message).toContain('built-in');
+  });
+});
+
 describe('built-in text functions', () => {
   test('each one, called from a formula and from {{ }}', async () => {
     const result = await resolve(`

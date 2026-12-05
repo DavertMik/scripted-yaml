@@ -238,7 +238,75 @@ class Moment {
   }
 }
 
-/** Tells whether a name is a built-in function: one FEEL ships, or one of `TextFunctions`, `DisplayFunctions` and `MapFunctions`. `feelin` does not export its list, so it is asked. */
+/**
+ * Functions for values that may be missing or typed by a person: `presence(a, b, …)` is the first value that is there,
+ * and `number` replaces FEEL's own with one that also finds the number in text such as "12 tests".
+ */
+export class ValueFunctions {
+  private static readonly table = new Map<string, { params?: string; call: (...args: unknown[]) => unknown }>([
+    ['presence', { params: 'a, b', call: (...values) => ValueFunctions.presence(values) }],
+    ['number', { call: ValueFunctions.withParams((from, grouping, decimal) => ValueFunctions.number(from, grouping, decimal), ['from', 'grouping separator', 'decimal separator']) }],
+  ]);
+
+  static get names(): string[] {
+    return [...ValueFunctions.table.keys()];
+  }
+
+  static get(name: string): ((...args: unknown[]) => unknown) | undefined {
+    return ValueFunctions.table.get(name)?.call;
+  }
+
+  static params(name: string): string | undefined {
+    return ValueFunctions.table.get(name)?.params;
+  }
+
+  /** `feelin` reads the parameter names of a JS function from `$args`, for a call with named arguments. */
+  private static withParams<T extends (...args: never[]) => unknown>(fn: T, names: string[]): T {
+    return Object.assign(fn, { $args: names });
+  }
+
+  /** The first value that is present, as Rails' `presence`: not null, not blank text, not an empty list or map. False is present. */
+  private static presence(values: unknown[]): unknown {
+    return values.find((value) => !ValueFunctions.blank(value)) ?? null;
+  }
+
+  private static blank(value: unknown): boolean {
+    if (value === null || value === undefined) return true;
+    if (typeof value === 'string') return value.trim() === '';
+    if (Array.isArray(value)) return value.length === 0;
+    if (typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) return Object.keys(value).length === 0;
+    return false;
+  }
+
+  /**
+   * FEEL's `number(from, grouping separator, decimal separator)`, made lenient: a number is itself, and text that is not
+   * a number as a whole gives the first number in it: "12 tests" is 12, "~5" is 5, "-3 items" is -3. Text without one is null.
+   */
+  private static number(from: unknown, grouping: unknown, decimal: unknown): number | null {
+    if (typeof from === 'number') return Number.isFinite(from) ? from : null;
+    if (typeof from !== 'string') return null;
+    if ((grouping != null && typeof grouping !== 'string') || (decimal != null && typeof decimal !== 'string')) return null;
+    let text = from;
+    if (grouping) text = text.split(grouping).join('');
+    if (decimal && decimal !== '.') text = text.split('.').join('#').split(decimal).join('.');
+    if (text.trim() === '') return null;
+    const whole = Number(text);
+    if (Number.isFinite(whole)) return whole;
+    const found = ValueFunctions.firstNumber(text);
+    return found === null ? null : Number(found);
+  }
+
+  /** The first run of digits, with its decimals and a minus sign that starts a word: "issue-5" is 5, "-3 items" is -3. */
+  private static firstNumber(text: string): string | null {
+    const match = /\d+(?:\.\d+)?/.exec(text);
+    if (!match) return null;
+    const at = match.index;
+    const signed = at > 0 && text[at - 1] === '-' && (at === 1 || !/[\p{L}\p{N}._-]/u.test(text[at - 2]!));
+    return signed ? `-${match[0]}` : match[0];
+  }
+}
+
+/** Tells whether a name is a built-in function: one FEEL ships, or one of `TextFunctions`, `DisplayFunctions`, `ValueFunctions` and `MapFunctions`. `feelin` does not export its list, so it is asked. */
 export class Builtins {
   private static readonly known = new Map<string, boolean>();
 
@@ -250,7 +318,7 @@ export class Builtins {
 
   /** Why a function or an import may not have this name. */
   static taken(what: string, name: string): string {
-    const params = TextFunctions.get(name) ? 'text' : MapFunctions.get(name) ? 'map, key' : DisplayFunctions.params(name);
+    const params = TextFunctions.get(name) ? 'text' : MapFunctions.get(name) ? 'map, key' : (DisplayFunctions.params(name) ?? ValueFunctions.params(name));
     const advice = params ? `remove it and call ${name}(${params}), which is built in, or give it another name` : 'give it another name';
     return `the ${what} "${name}" has the name of a built-in function; ${advice}`;
   }
@@ -266,9 +334,9 @@ export class Builtins {
     if (own) context[name] = own;
   }
 
-  /** A function scripted-yaml adds to FEEL's: a one-word text, display or map function. */
+  /** A function scripted-yaml adds to FEEL's, or puts in place of one: a one-word text, display, value or map function, and `number`. */
   private static own(name: string): ((...args: never[]) => unknown) | undefined {
-    return TextFunctions.get(name) ?? DisplayFunctions.get(name) ?? MapFunctions.get(name);
+    return TextFunctions.get(name) ?? DisplayFunctions.get(name) ?? ValueFunctions.get(name) ?? MapFunctions.get(name);
   }
 
   /** Calls `name()` with nothing: `feelin` warns NO_FUNCTION_FOUND for a name it does not ship. */

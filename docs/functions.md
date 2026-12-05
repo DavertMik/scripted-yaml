@@ -98,9 +98,22 @@ and pass a function from the application instead.
 
 ## Numbers
 
+`number` is FEEL's, made lenient by scripted-yaml so that it reads what a person types: a number is
+itself, and text that is not a number as a whole gives the first number in it. Text without one, and
+empty text, give null. Thousands separators are read only when named: `number("1,000", ",", ".")`.
+
 | Call | Result |
 |---|---|
 | `number("42") + 1` | `43` |
+| `number("12 tests")` | `12` |
+| `number("12.7")` | `12.7` |
+| `number("~5")` | `5` |
+| `number("-3 items")` | `-3` |
+| `number("issue-5")` | `5` |
+| `number(12)` | `12` |
+| `number("none")` | `null` |
+| `number("")` | `null` |
+| `number("1.000,5", ".", ",")` | `1000.5` |
 | `decimal(3.14159, 2)` | `3.14` |
 | `floor(2.7)` | `2` |
 | `ceiling(2.1)` | `3` |
@@ -172,6 +185,22 @@ is not there, or for a map that is null.
 |---|---|
 | `not(true)` | `false` |
 | `is(1, 1)` | `true` |
+
+## Missing values
+
+`presence(a, b, …)`, added by scripted-yaml, gives the first value that is present, as Rails' `presence`:
+not null, not empty or blank text, not an empty list or map. `false` and `0` are present. It gives null
+when none is. Write `presence(vars.URL, vars.DEPLOY_URL)`, not `if vars.URL != null then vars.URL else vars.DEPLOY_URL`.
+
+| Call | Result |
+|---|---|
+| `presence(null, 200)` | `200` |
+| `presence("", "  ", "staging")` | `"staging"` |
+| `presence([], ["a"])` | `["a"]` |
+| `presence(0, 5)` | `0` |
+| `presence(false, true)` | `false` |
+| `presence(null, null)` | `null` |
+| `max(1, floor(presence(number("12.7 issues"), 200)))` | `12` |
 
 ## Dates and times
 
