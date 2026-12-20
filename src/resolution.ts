@@ -53,6 +53,8 @@ export class Resolution {
   private readonly promised: string[] = [];
   private readonly broken: Problem[] = [];
   private readonly afterwards: (() => void)[] = [];
+  /** The variables the formulas computed so far read, by name. A property of `$tests` tries only these. */
+  readonly varsRead = new Set<string>();
 
   constructor(
     private readonly source: Source,
@@ -322,8 +324,13 @@ export class Resolution {
       const target = this.scope.resolve(reader, ref);
       if (target.kind === 'vars') {
         const bag = (context.vars ??= {}) as Record<string, unknown>;
-        if (ref.path[0] === undefined) Object.assign(bag, this.vars);
-        else bag[ref.path[0]] = this.vars[ref.path[0]] ?? null;
+        if (ref.path[0] === undefined) {
+          Object.assign(bag, this.vars);
+          for (const name of Object.keys(this.vars)) this.varsRead.add(name);
+        } else {
+          bag[ref.path[0]] = this.vars[ref.path[0]] ?? null;
+          this.varsRead.add(ref.path[0]);
+        }
       } else if (target.kind === 'builtin') {
         Builtins.provide(context, ref.head);
       } else if (target.kind === 'each') {

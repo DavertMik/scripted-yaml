@@ -9,6 +9,7 @@ import { ScriptedYaml } from '../src/index';
 const skillDir = join(import.meta.dir, '../skills/scripted-yaml');
 const examples = join(skillDir, 'examples');
 const skill = readFileSync(join(skillDir, 'SKILL.md'), 'utf8');
+const properties = readFileSync(join(skillDir, 'properties.md'), 'utf8');
 const read = (name: string) => readFileSync(join(examples, name), 'utf8');
 
 class Command {
@@ -89,6 +90,22 @@ describe('skills/scripted-yaml/SKILL.md', () => {
     expect(skill).toContain('scripted-yaml test <file>');
     expect(skill).toContain('each test is ONE line');
     for (const line of read('shop.yml').split('$tests:\n')[1]!.trimEnd().split('\n')) expect(line).toMatch(/^  - \{ about: .*\}$/);
+  });
+
+  test('properties.md shows card.yml and card-wrong.yml exactly, and what testing the wrong one prints', () => {
+    expect(skill).toContain('read `properties.md` beside this skill');
+    for (const name of ['card.yml', 'card-wrong.yml']) expect(properties).toContain(`\`\`\`yaml\n${read(name)}\`\`\``);
+    const run = cli('test', 'card-wrong.yml');
+    expect(run.code).toBe(1);
+    expect(properties).toContain(`\`\`\`\n${run.out}\`\`\``);
+    expect(run.out).toContain('vars: { added: true, needs_auth: true }');
+  });
+
+  test('card.yml: its examples and properties pass, each property over the cases it reads', async () => {
+    expect(await validate('card.yml')).toEqual([]);
+    const document = await scripted.loadText(read('card.yml'), { file: join(examples, 'card.yml') });
+    expect((await document.test()).map((result) => [result.passed, result.cases])).toEqual([[true, 1], [true, 1], [true, 1], [true, 8], [true, 8], [true, 6]]);
+    for (const line of read('card.yml').split('$tests:\n')[1]!.trimEnd().split('\n')) expect(line).toMatch(/^  - \{ about: .*\}$/);
   });
 
   test('team.yml: a list item is read by the field its schema names', async () => {

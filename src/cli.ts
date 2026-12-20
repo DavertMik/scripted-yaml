@@ -162,7 +162,7 @@ class TestCommand extends Command {
         if (results.length === 0) lines.push(`no tests ${file}`);
         for (const result of results) {
           failed ||= !result.passed;
-          lines.push(`${result.passed ? 'pass' : 'FAIL'}     ${file}  ${result.about}`, ...result.failures.map((failure) => `           ${failure}`));
+          lines.push(`${result.passed ? 'pass' : 'FAIL'}     ${file}  ${result.about}${result.cases > 1 ? ` (${result.cases} cases)` : ''}`, ...result.failures.map((failure) => `           ${failure}`));
         }
       } catch (error) {
         failed = true;

@@ -329,6 +329,73 @@ $tests:
   });
 });
 
+describe('$tests: holds! and for', () => {
+  const card = `
+$vars:
+  added: { default: false }
+  needs_auth: { default: false }
+  busy: { default: false }
+  plan: { default: free, values: [free, pro, team] }
+  name: { default: "" }
+actions:
+  - id: sign_in
+    $if!: vars.added and vars.needs_auth
+  - id: connected
+    $if!: vars.added
+  - id: connect
+    disabled!: vars.busy
+reports!: vars.plan != "free"
+title!: if vars.name = null then "Service" else vars.name
+`;
+  const run = async (tests: string) => (await scripted().loadText(`${card}$tests:\n${tests}`, { file: 'card.yml' })).test();
+
+  test('holds! is a formula that must be true; without for it is one case', async () => {
+    const [ok, wrong] = await run("  - { about: ok, holds!: 'actions[-1].id = \"connect\"' }\n  - { about: wrong, holds!: count(actions) = 2 }\n");
+    expect([ok!.passed, ok!.cases]).toEqual([true, 1]);
+    expect(wrong!.failures).toEqual(['does not hold: count(actions) = 2']);
+  });
+
+  test('for: all tries every value of the variables the formula reads, and only those', async () => {
+    const [actions, reports] = await run("  - { about: a, for: all, holds!: 'actions[-1].id = \"connect\"' }\n  - { about: b, for: all, holds!: 'reports = (vars.plan in [\"pro\", \"team\"])' }\n");
+    expect([actions!.passed, actions!.cases]).toEqual([true, 8]);
+    expect([reports!.passed, reports!.cases]).toEqual([true, 3]);
+  });
+
+  test('a failure shows the case with the fewest changes from the defaults, as a test line', async () => {
+    const [result] = await run("  - { about: Connected comes first once added, for: all, holds!: 'not(vars.added) or actions[1].id = \"connected\"' }\n");
+    expect(result!.passed).toBe(false);
+    expect(result!.failures[0]).toStartWith('does not hold');
+    expect(result!.failures.at(-1)).toContain('vars: { added: true, needs_auth: true }');
+  });
+
+  test('for names variables, or gives their values; the vars of the test stay fixed', async () => {
+    const [named, given] = await run("  - { about: a, vars: { added: true }, for: [needs_auth], holds!: count(actions) >= 2 }\n  - { about: b, for: { name: [Jira, GitHub] }, holds!: title != \"Service\" }\n");
+    expect([named!.passed, named!.cases]).toEqual([true, 2]);
+    expect([given!.passed, given!.cases]).toEqual([true, 2]);
+  });
+
+  test('text tries empty and a word; expect works with for too', async () => {
+    const [result] = await run('  - { about: a, for: [name], expect: { actions.connect.disabled: false } }\n');
+    expect([result!.passed, result!.cases]).toEqual([true, 2]);
+  });
+
+  test('a variable with nothing to try, or no variable at all, is a failure that says what to write', async () => {
+    const text = `$vars:\n  cart: {}\nx!: vars.cart\n$tests:\n  - { for: [cart], holds!: true }\n  - { for: [nope], holds!: true }\n`;
+    const [cart, nope] = await (await scripted().loadText(text, { file: 'x.yml' })).test();
+    expect(cart!.failures[0]).toContain('give it values: [...]');
+    expect(nope!.failures[0]).toContain('"nope" is not a variable');
+  });
+
+  test('holds! that is not a boolean fails', async () => {
+    const [result] = await run('  - { holds!: count(actions) }\n');
+    expect(result!.failures).toEqual(['holds! must be true or false; it is 1']);
+  });
+
+  test('values also checks what the application passes', async () => {
+    await expect(Promise.resolve().then(async () => (await scripted().loadText(card, { file: 'card.yml' })).resolve({ vars: { plan: 'gold' } }))).rejects.toThrow('variable "plan" is one of "free", "pro", "team"; it is "gold"');
+  });
+});
+
 describe('the files in examples/', () => {
   const pipelines = ['api-testing', 'regression', 'web-testing', 'web-testing-smoke'];
 
