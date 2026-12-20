@@ -1,6 +1,6 @@
 ---
 name: scripted-yaml
-description: Write and check scripted-yaml files - YAML with marked formulas (`key!:` in FEEL), `{{ }}` in text, application markers (`run!sh:`) and `$` keywords ($vars, $value, $functions, $import, $if, $each, $when, $schema, $dsl, $extends, $tests). Use when creating, editing, reviewing or debugging such a file (pipelines, shop rules, routers, UI descriptions, Markdown front matter), or when `scripted-yaml validate` reports a problem.
+description: Write and check scripted-yaml files - YAML with marked formulas (`key!:` in FEEL), `{{ }}` in text, application markers (`run!sh:`) and `$` keywords ($vars, $value, $functions, $import, $if, $each, $when, $schema, $dsl, $extends, $tests with examples and properties). Use when creating, editing, reviewing or debugging such a file (pipelines, shop rules, routers, UI descriptions, Markdown front matter), or when `scripted-yaml validate` reports a problem.
 ---
 
 # scripted-yaml
@@ -48,8 +48,8 @@ stages:
 - **Names are paths, spelled as in the file**: `prerequisites.staging`, `vars.BRANCH`. A list item is
   named by its `id`: `stages.plan.when`. A bare name is looked up among sibling keys, then each
   enclosing map, then the top of the file. Keys a formula reads must be identifiers: `test_command`.
-- **`$vars`** declares the inputs; read them as `vars.NAME`. Required unless `optional: true` or a
-  `default`. Unset or empty is null. Values are not converted: text stays text.
+- **`$vars`** declares the inputs; read them as `vars.NAME`. Required unless `optional: true` or a `default`.
+  Unset or empty is null. Values are not converted: text stays text. `values: [a, b]` lists the only values it takes.
 - **`$value`** makes a map a value: `prerequisites.staging` is the boolean, `prerequisites.staging.message`
   the text. One formula cannot read both of the same map.
 - **Keys are definitions, not steps.** Order means nothing; a key is computed when first read, once.
@@ -102,8 +102,7 @@ error    mistakes.yml:12  ready!  unknown name "command"; a key with a dash cann
 warning  mistakes.yml:13  ci!  the variable "CI" is not declared in $vars; it is null unless the application passes it
 ```
 
-Right: `role = "admin"`, `(role in ["admin", "owner"]) and ok`, `not(ok)`, `items[1]`, `test_command`,
-and `CI: { optional: true }` under `$vars` (`examples/fixed.yml`).
+Right: `role = "admin"`, `(role in ["admin", "owner"]) and ok`, `not(ok)`, `items[1]`, `test_command`, and `CI: { optional: true }` under `$vars` (`examples/fixed.yml`).
 
 Validation checks the syntax of a formula and that every name in it is defined; nothing more. It
 does not report `same`, `allowed` and `first` above, nor these; they are wrong only when computed:
@@ -114,8 +113,7 @@ does not report `same`, `allowed` and `first` above, nor these; they are wrong o
 - **`sum` of an empty list is null.** Write `sum(append(list, 0))`.
 - **A filter must be a comparison**: `[on_sale = false]`, not `[not(on_sale)]`.
 - **A function parameter must not be named like a field of the items it filters.** A name a formula makes (a loop variable, a parameter, an entry of `{ }`) is its own in the whole formula: do not also read a key of that name there.
-- In YAML, a formula that starts with `"`, `[` or `{`, or holds `: ` or ` #`, goes in single quotes:
-  `label!: '"Price: " + string(price)'`. Quote a text value that starts with `{{`.
+- In YAML, a formula that starts with `"`, `[` or `{`, or holds `: ` or ` #`, goes in single quotes: `label!: '"Price: " + string(price)'`. Quote a text value that starts with `{{`.
 
 ## Functions, structure, tests
 
@@ -178,6 +176,8 @@ $tests:
 - **`$when`** changes keys of its map: every matching case applies, in order; `$else` when none did.
 - **`$tests`**: `vars` in, `expect` out, as paths. Unlike the rules, each test is ONE line:
   `- { about: …, vars: { … }, expect: { … } }`. Run them with `scripted-yaml test <file>`.
+  What must hold for EVERY input is a property: `holds!:` a formula that must be true; `for: all` tries every value
+  of the variables it reads. Write properties too, and read `properties.md` beside this skill first (`examples/card.yml`).
 - **Style of the rules**: block YAML, one key per line. No `- { a: 1, b: 2 }` list items.
 
 ## `$import`: functions and data from other files

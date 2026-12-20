@@ -9,6 +9,8 @@ export class Variable {
   readonly type: string | undefined;
   readonly about: string | undefined;
   readonly default: unknown;
+  /** The values it may take, when `values` lists them. A property of `$tests` tries each. */
+  readonly values: unknown[] | undefined;
 
   constructor(
     readonly name: string,
@@ -20,6 +22,25 @@ export class Variable {
     this.type = typeof settings.type === 'string' ? settings.type : undefined;
     this.about = typeof settings.about === 'string' ? settings.about : undefined;
     this.default = settings.default;
+    this.values = Array.isArray(settings.values) ? settings.values : undefined;
+  }
+
+  /**
+   * The values a property of `$tests` tries, the default first: `values` when listed, true and false
+   * for a boolean, empty and one word for text, 0 and 1 for a number. Undefined when nothing tells.
+   */
+  get domain(): unknown[] | undefined {
+    const first = this.default === undefined ? [] : [this.default];
+    const kind = this.type ?? (this.default === undefined ? undefined : typeof this.default === 'string' ? 'text' : typeof this.default);
+    let more: unknown[] | undefined;
+    if (this.values) more = this.values;
+    else if (kind === 'boolean') more = [false, true];
+    else if (kind === 'text') more = ['', this.name];
+    else if (kind === 'number') more = [0, 1];
+    if (!more) return undefined;
+    const domain: unknown[] = [];
+    for (const value of [...first, ...more]) if (!domain.some((known) => known === value || (known === '' && value === null) || (known === null && value === ''))) domain.push(value);
+    return domain;
   }
 
   /** The application must pass it: it has no default and is not optional. */
@@ -35,7 +56,9 @@ export class Variable {
       boolean: typeof value === 'boolean',
       list: Array.isArray(value),
     };
-    if (value === null || this.type === undefined || fits[this.type] !== false) return undefined;
+    if (value === null) return undefined;
+    if (this.values && !this.values.includes(value)) return `variable "${this.name}" is one of ${this.values.map((known) => JSON.stringify(known)).join(', ')}; it is ${JSON.stringify(value)}`;
+    if (this.type === undefined || fits[this.type] !== false) return undefined;
     return `variable "${this.name}" must be a ${this.type}; variables are not converted`;
   }
 }

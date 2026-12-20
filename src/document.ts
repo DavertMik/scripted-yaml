@@ -1,9 +1,9 @@
-import { evaluate } from 'feelin';
 import type { HostFunction } from './functions.js';
 import type { Imported } from './importers.js';
 import { MergedForm } from './merged.js';
+import { Property, type TestSpec } from './property.js';
 import { type Entry, ListNode, MapNode, type Node } from './node.js';
-import { type Problems, ScriptedYamlError } from './problem.js';
+import type { Problems } from './problem.js';
 import { Resolution } from './resolution.js';
 import { Scope } from './scope.js';
 import type { Source } from './source.js';
@@ -32,6 +32,8 @@ export class TestResult {
     readonly about: string,
     /** One line per expectation that did not hold. Empty when the test passed. */
     readonly failures: string[],
+    /** How many combinations of variables the test tried: 1 without `for`. */
+    readonly cases = 1,
   ) {}
 
   get passed(): boolean {
@@ -149,25 +151,11 @@ export class Document {
    */
   test(options: { functions?: Record<string, unknown> } = {}): TestResult[] {
     return this.source.tests.map((test, index) => {
-      const { about, vars, expect } = (test ?? {}) as { about?: string; vars?: Record<string, unknown>; expect?: Record<string, unknown> };
-      const failures: string[] = [];
-      try {
-        const resolution = new Resolution(this.source, this.imports, vars ?? {}, options.functions, this.markers);
-        resolution.run();
-        for (const [path, expected] of Object.entries(expect ?? {})) {
-          const actual = resolution.probe(path);
-          if (!Document.same(actual, expected)) failures.push(`${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
-        }
-      } catch (error) {
-        if (!(error instanceof ScriptedYamlError)) throw error;
-        failures.push(error.message);
-      }
-      return new TestResult(about ?? `test ${index + 1}`, failures);
+      const spec = (test ?? {}) as TestSpec;
+      const resolve = (vars: Record<string, unknown>) => new Resolution(this.source, this.imports, vars, options.functions, this.markers);
+      const { failures, cases } = new Property(spec, this.source.variables, resolve).run();
+      return new TestResult(spec.about ?? `test ${index + 1}`, failures, cases);
     });
-  }
-
-  private static same(actual: unknown, expected: unknown): boolean {
-    return evaluate('actual = expected', { actual, expected }).value === true;
   }
 
   /** The file as a formula of another file reads it, when it is imported with `$import`. */

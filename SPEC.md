@@ -275,6 +275,7 @@ $vars:
 ```
 
 - `type` is text when omitted. Named types are the shapes of `$schema`.
+- `values` lists the values a variable may take: `status: { default: unknown, values: [connected, disconnected, unknown] }`. Any other value fails `resolve`; a property of `$tests` tries each (3.8).
 - A variable is required unless it has `optional: true` or a `default`.
 - `host: true` marks a variable the application sets itself, such as `STAGE_DIR`.
 - A key between slashes is a regular expression over the whole name, for "any environment variable". A name matched only by a pattern is never reported as a typo.
@@ -370,6 +371,26 @@ the file, as problems name it, so an id with a dash is fine:
 `stages.write-plan.when`. Any other key is a formula: `count(stages)`. `$tests` is not part of the file's data. `document.test()` runs them
 and returns one result per test.
 On the command line: `scripted-yaml test <file>...` prints `pass` or `FAIL` per test.
+
+**Properties.** `holds!` is a formula that must be true; a test may have it with or without `expect`.
+Without `vars` it checks the file's data: `holds!: 'every v in verdicts satisfies list contains(filters, v)'`.
+`for` makes a test a property: it tries every combination of values of some variables, and the test's
+own `vars` stay fixed.
+
+```yaml
+$tests:
+  - { about: A tool always has a state, for: all, holds!: count(tool_status) > 0 }
+  - { about: Connected once added, vars: { oauth: true }, for: [added, needs_auth], holds!: 'list contains(service.actions.id, "connected") = vars.added' }
+  - { about: Any name, for: { label: [GitHub, Jira] }, expect: { service.actions[-1].id: connect } }
+```
+
+- `for: all` tries the variables that the checked keys read, and only those: `count(tool_status)` reads three booleans, so it is 8 cases.
+- `for: [a, b]` names them; `for: { a: [1, 2] }` gives the values too.
+- The values of a variable are its `values`; true and false for a boolean; empty and one word for text; 0 and 1 for a number; the default first. A variable with none of these needs values under `for`.
+- With `for`, only what the test checks is computed, not the whole file.
+- Cases with fewer changes from the defaults come first, and the test stops at the first that fails. It prints that case as a test line with what the checked keys are in it, to paste as an example.
+- More than 10 000 combinations is an error: name fewer variables.
+- A formula with `,`, `[ ]` or `{ }` is quoted in the one-line form: `holds!: '...'`.
 
 ## 4. Structure keywords
 
