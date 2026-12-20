@@ -11,6 +11,8 @@
 #       do!: sendReceipt(vars.order)     the job of the event; a list for several
 #     cancel:
 #       from(*): cancelled               `*`: from every state that is not final, but cancelled
+#     note:
+#       from(*): _same                   `_same`: the event keeps the state it starts from
 #     _any:
 #       do!: audit(vars.order, event)    `_any`: the job of every event
 #   enter:
@@ -32,11 +34,15 @@
 #      A job that needs the state reached goes under `enter`.
 #   3. A guard holds only when it is true: null, as from a variable passed as null, stops the event like false.
 #   4. One event may have several `from(...)` lines; the first that names the state now wins.
-#   5. A state is final when no `from(...)` names it. `from(*)` covers every state that is not final,
-#      except the one the event leads to.
-#   6. `effects` comes in this order: exit the old state, the event's `do`, `_any`'s `do`, enter the new state.
+#   5. A state is final when no `from(...)` leads out of it: a line to `_same`, or to the state itself, does not.
+#      `from(*)` covers every state that is not final, except the one the event leads to.
+#   6. An event that keeps the state is one line: `from(passed, failed): _same`, or `from(*): _same`
+#      for every state that is not final. No need to write `from(passed): passed` for each state.
+#      `from(passed, failed)!: from` does the same, as a formula reading the state now, but not with `*`:
+#      `from(*)` skips the state the event leads to, so `from(*)!: from` never matches.
+#   7. `effects` comes in this order: exit the old state, the event's `do`, `_any`'s `do`, enter the new state.
 #      `exit` and `enter` run only when the state changes: an event from a state to itself runs only its `do`.
-#   7. Every job is built on every resolve, so a job formula must not fail when its event did not happen.
+#   8. Every job is built on every resolve, so a job formula must not fail when its event did not happen.
 #      Declared functions only build jobs; the application runs those it finds in `effects`.
 #
 # Rules for the application:
@@ -50,7 +56,7 @@ $schema:
     - valid!: >-
         states = null or events = null or every line in flatten(for event in get entries(events) return
           if event.value = null then [] else (get entries(event.value))[substring(key, 1, 5) = "from("])
-        satisfies list contains(states, line.value)
+        satisfies line.value = "_same" or list contains(states, line.value)
       message: An event leads to a state that is not under states
     - valid!: >-
         states = null or events = null or every name in flatten(for event in get entries(events) return
@@ -76,12 +82,13 @@ $functions:
   leads(block, state, named)!: >-
     if block = null then null else (for line in (get entries(block))[substring(key, 1, 5) = "from("]
       return if list contains(sources(line.key), state) or list contains(sources(line.key), "*") and list contains(named, state) and state != line.value
-        then line.value else null)[item != null][1]
+        then (if line.value = "_same" then state else line.value) else null)[item != null][1]
   # Whether an event's guard lets it happen: true without a guard.
   passes(block)!: not(list contains((get entries(block)).key, "when")) or dig(block, "when") = true
-  # The states some `from(...)` names: every state that is not final.
+  # The states some `from(...)` leads out of: every state that is not final. A line that keeps the state does not.
   named()!: distinct values(flatten(for block in get entries(events) return
-    if block.value = null then [] else for line in (get entries(block.value))[substring(key, 1, 5) = "from("] return sources(line.key)))[item != "*"]
+    if block.value = null then [] else for line in (get entries(block.value))[substring(key, 1, 5) = "from("]
+      return (for name in sources(line.key) return if line.value = "_same" or line.value = name then null else name)))[item != null and item != "*"]
   # The event that happened, as written under events.
   fired()!: if event = null or event = "_any" then null else dig(events, event)
   # Where the event leads from the state now, guard aside.

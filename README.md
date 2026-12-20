@@ -412,7 +412,7 @@ enter:
   refunded!: refundPayment(vars.order)
 ```
 
-- **An event lists where it starts and where it leads**: `from(draft): paid`. One line may name several states, `from(draft, paid)`, and `from(*)` means every state that is not final. A state no event starts from is final.
+- **An event lists where it starts and where it leads**: `from(draft): paid`. One line may name several states, `from(draft, paid)`, and `from(*)` means every state that is not final. `from(passed, failed): _same` is an event that keeps the state. A state no event leads out of is final.
 - **An event leads to different states from different states**: `cancel` goes to `cancelled` from a draft and to `refunded` from a paid order.
 - **`when!` is a guard**: the event happens only when it is true, so `allowed` never offers it otherwise.
 - **Jobs**: `do!` under an event, `do!` under `_any` for every event, and `enter` or `exit` for a state, `_any!` for every state. They come from declared functions: `$functions` lists them, and `validate` rejects a name it does not list. The application passes them to `resolve`; each returns a job.
