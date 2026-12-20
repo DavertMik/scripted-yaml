@@ -1,8 +1,9 @@
 // README.md shows three example files and their results. This test keeps both true:
 // each file appears in the README word for word, and resolving it gives what the README says.
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { Formula, ScriptedYaml } from '../src/index';
 
 const root = join(import.meta.dir, '..');
@@ -132,6 +133,31 @@ describe('the README examples', () => {
     expect(sorcerer.rank).toBe('Veteran');
     const cleric = await new ReadmeExample('rpg.yml').resolve(tam);
     expect(cleric.skills).toEqual([{ name: 'Strike', damage: 1 }, { name: 'Heal', restores: 11, cost: 3 }]);
+  });
+
+  test('access.yml: the tests the README and docs/testing.md show, and what the command prints for them', async () => {
+    const docs = readFileSync(join(root, 'docs/testing.md'), 'utf8');
+    const access = new ReadmeExample('access.yml');
+    expect(await access.validate()).toEqual([]);
+    expect(docs).toContain(access.shown);
+    const text = readFileSync(access.path, 'utf8');
+    expect(readme).toContain(text.slice(text.indexOf('$tests:')).trim());
+    const run = (file: string) => {
+      const result = Bun.spawnSync(['bun', join(root, 'src/cli.ts'), 'test', 'access.yml'], { cwd: dirname(file), stdout: 'pipe', stderr: 'pipe' });
+      return { code: result.exitCode, out: result.stdout.toString() };
+    };
+    const passing = run(access.path);
+    expect(passing.code).toBe(0);
+    expect(docs).toContain(`$ scripted-yaml test access.yml\n${passing.out}\`\`\``);
+    // The careless edit both pages tell of: it breaks one property and no example.
+    const dir = mkdtempSync(join(tmpdir(), 'sy-readme-'));
+    writeFileSync(join(dir, 'access.yml'), text.replace('invite!: manager and vars.plan = "team"', 'invite!: vars.plan = "team"'));
+    const failing = run(join(dir, 'access.yml'));
+    rmSync(dir, { recursive: true, force: true });
+    expect(failing.code).toBe(1);
+    expect(failing.out).toContain('vars: { plan: team }');
+    for (const page of [readme, docs]) expect(page).toContain(`${failing.out}\`\`\``);
+    expect(readme).toContain('[Testing rules: examples and properties](docs/testing.md)');
   });
 
   test('the library section: what load and resolve give for ui.yml', async () => {
