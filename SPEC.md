@@ -274,7 +274,8 @@ $vars:
   '/[A-Z][A-Z0-9_]*/': { optional: true }
 ```
 
-- `type` is text when omitted. Named types are the shapes of `$schema`.
+- `type` is text when omitted. Named types are the shapes of `$schema`. `integer` is a number without a fraction.
+- `min` and `max` bound a number. A property of `$tests` tries each integer of a range of up to 100, else its two ends.
 - `values` lists the values a variable may take: `status: { default: unknown, values: [connected, disconnected, unknown] }`. Any other value fails `resolve`; a property of `$tests` tries each (3.8).
 - A variable is required unless it has `optional: true` or a `default`.
 - `host: true` marks a variable the application sets itself, such as `STAGE_DIR`.
@@ -386,11 +387,43 @@ $tests:
 
 - `for: all` tries the variables that the checked keys read, and only those: `count(tool_status)` reads three booleans, so it is 8 cases.
 - `for: [a, b]` names them; `for: { a: [1, 2] }` gives the values too.
-- The values of a variable are its `values`; true and false for a boolean; empty and one word for text; 0 and 1 for a number; the default first. A variable with none of these needs values under `for`.
+- The values of a variable are its `values`; true and false for a boolean; empty and one word for text; 0 and 1 for a number, or its `min` to `max`; the default first. A variable with none of these needs values under `for`.
 - With `for`, only what the test checks is computed, not the whole file.
 - Cases with fewer changes from the defaults come first, and the test stops at the first that fails. It prints that case as a test line with what the checked keys are in it, to paste as an example.
 - More than 10 000 combinations is an error: name fewer variables.
 - A formula with `,`, `[ ]` or `{ }` is quoted in the one-line form: `holds!: '...'`.
+
+### 3.9 `$state`, `$actions`, `$invariants`: a formal spec
+
+A file may describe how something changes. `docs/formal-specs.md` is the guide; `examples/checkout.yml` the example.
+
+```yaml
+$state:
+  status: { default: pending, values: [pending, paid] }
+
+$actions:
+  settle:
+    when!: state.status = "pending"
+    set:
+      status: paid
+
+$invariants:
+  known:
+    rule: A payment is pending or paid
+    holds!: 'state.status in ["pending", "paid"]'
+```
+
+- `$state` declares fields as `$vars` declares variables: `type`, `values`, `min`, `max`, `about`. Each needs a `default`; together they are the state the model starts in. `type` is one of `text`, `number`, `integer`, `boolean`, `list`.
+- In a file with `$state`, any formula reads a field as `state.NAME`, and no top key may be named `state`. In a file without it, `state` is a name like any other.
+- An action has `when!` (always, when omitted) and `set`. Every formula of `set` reads the state before the action. A field not in `set` keeps its value.
+- An invariant has `holds!`, and `rule`, its text in a report. Both kinds may have `about` and `source`.
+- `when!` and `holds!` must give true or false; null is an error. Formulas here read top keys, `vars` and functions, not the keys beside them.
+- An unknown key under an action, an invariant or a field is an **error**: a misspelt guard would never be checked.
+- `document.test()` explores the model after `$tests`: breadth first from the start, each state once, every invariant in each. It gives one result per invariant, with the shortest path to a state that breaks it, and one for the actions: each happens in some state, and none leads out of what `$state` allows.
+- More than 10 000 states stops the walk, and an invariant not checked in all of them fails.
+- `document.model({ vars, functions })` gives the `Model`: `start`, `actions`, `invariants`, `can`, `next`, `broken`, `explore`. `resolve({ state })` computes the file in a given state; without it, in the start.
+- `model.tla({ name })` and `scripted-yaml export tla <file> [--out name.tla]` write the model as a TLA+ module and a configuration for TLC. Whole numbers, text, booleans, `and`, `or`, `not`, `if`, comparisons, `between`, `in`, `+`, `-`, `*`, `vars`, keys and `$functions` are translated; anything else is an `ExportFailed`, never left out.
+- The three merge in a patch, entry by entry, as `$vars` does.
 
 ## 4. Structure keywords
 
@@ -594,8 +627,8 @@ An application that holds the base itself, not in a file, passes it:
 `loadTextSync(patch, { base })`, with `base` as text or data. The patch then
 names no `$extends`.
 
-**The top keywords of a patch.** `$vars`, `$functions`, `$import`, `$tests` and
-`$schema` of a patch are merged into those of the base, entry by entry: an
+**The top keywords of a patch.** `$vars`, `$functions`, `$import`, `$tests`,
+`$state`, `$actions`, `$invariants` and `$schema` of a patch are merged into those of the base, entry by entry: an
 entry with the same name takes the place of the base's. In `$schema`, the
 `required` and `optional` lists of the patch are added to the base's lists, so
 a patch can make a key of its own known. `$dsl` of a patch replaces the base's.
@@ -626,7 +659,8 @@ and lists replace.
 ## 7. The TypeScript API
 
 The package exports `ScriptedYaml`, `Document`, `Problem`, `ValidationFailed`,
-`ResolveFailed`, `Formula`, `Text`, `TestResult`, `Variable` and `HostFunction`.
+`ResolveFailed`, `Formula`, `Text`, `TestResult`, `Variable`, `HostFunction`,
+`Model`, `Exploration` and `Counterexample`.
 
 ### 7.1 Creating the library object
 
@@ -830,7 +864,7 @@ result.stages[0].task;        // the text, with every {{ }} filled in
 - **All values.** Every `key!` holds its value, every `{{ }}` is filled in, and `$if` / `$unless` / `$each` / `$when` are applied. The result contains no formulas.
 - **One pass, by reference.** Formulas are computed in the order they refer to each other (3.5), each once.
 - **Marked keys are unchanged unless a formula read them.** What a marker function returned at load is in the result as it is: a `ShellCommand` stays a `ShellCommand`. One that a formula read holds the value that was read (see below). A computed marker holds what its function returned for the computed value (7.3).
-- **Keywords are not data.** `$vars`, `$functions`, `$import`, `$schema`, `$dsl`, `$extends` and `$tests` are in neither `document.data` nor the result. `$value` is the one `$` key that stays.
+- **Keywords are not data.** `$vars`, `$functions`, `$import`, `$schema`, `$dsl`, `$extends`, `$tests`, `$state`, `$actions` and `$invariants` are in neither `document.data` nor the result. `$value` is the one `$` key that stays.
 
 There is no call that computes a single key.
 
@@ -1159,7 +1193,7 @@ Where the code settles something this text left open:
 - `$if!` and `$unless!` must give true or false, and `$each!` a list; null is an error.
 - One formula cannot read a node's `$value` and a key beside it (`check` and `check.message`).
 - A formula that reads a key and also declares a local of the same name does not get the key.
-- An omitted `type` in `$vars` is not checked; `text`, `number`, `boolean` and `list` are checked when written; a named type is ignored.
+- An omitted `type` in `$vars` is not checked; `text`, `number`, `integer`, `boolean` and `list` are checked when written; a named type is ignored.
 - `rules:` of a schema are checked for syntax and names at validation. They are computed at validation on items whose fields hold no formula, and in `resolve` on the others.
 - A list field takes a list: one value written alone is an error, not a list of one.
 - An imported YAML file is loaded as scripted-yaml and resolved with the importing file's variables.

@@ -1,32 +1,12 @@
 import { Formula, Text } from './expression.js';
 import { Builtins } from './builtins.js';
+import { Hint } from './hint.js';
 import { LazyFormula, type Ref } from './lazy-formula.js';
+import { ModelChecker } from './model-checker.js';
 import { type Entry, ListNode, MapNode, type Node, ScalarNode } from './node.js';
 import type { Located, Problems } from './problem.js';
 import { type Reach, Scope } from './scope.js';
 import { Source } from './source.js';
-
-/** Suggests the name that was probably meant. */
-class Hint {
-  static for(name: string, candidates: string[], otherwise = ''): string {
-    if (candidates.some((candidate) => candidate.startsWith(`${name}-`) || candidate.endsWith(`-${name}`))) {
-      return '; a key with a dash cannot be read by a formula: name it with an underscore';
-    }
-    const close = candidates.find((candidate) => candidate !== name && Hint.distance(name, candidate) <= Math.max(1, Math.floor(name.length / 3)));
-    return close ? `; did you mean "${close}"?` : otherwise;
-  }
-
-  /** The number of letters to change, add or drop to turn one word into the other. */
-  private static distance(a: string, b: string): number {
-    let row = Array.from({ length: b.length + 1 }, (_, index) => index);
-    for (let i = 1; i <= a.length; i++) {
-      const next = [i];
-      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-      row = next;
-    }
-    return row[b.length]!;
-  }
-}
 
 /** Validates one source: SPEC 7.2. It runs no marker function and no import, and computes no formula of the file. */
 export class Checker {
@@ -52,6 +32,11 @@ export class Checker {
   run(): void {
     this.checkMap(this.source.root, true);
     for (const entry of this.source.functions.values()) this.formula(entry);
+    for (const keyword of ['$actions', '$invariants']) {
+      const node = this.source.root.get(keyword)?.value;
+      if (node instanceof MapNode) this.checkMap(node);
+    }
+    new ModelChecker(this.source, this.problems).run();
     this.checkFunctionNames();
     if (this.source.schema && this.source.data.length > 0) this.source.schema.check(this.source.root, this.problems);
     for (const node of this.computed) this.checkNames(node);
@@ -195,6 +180,13 @@ export class Checker {
         this.problems.warning(this.at(node), `the variable "${name}" is not declared in $vars; it is null unless the application passes it`);
       }
       return true;
+    }
+    if (target.kind === 'state') {
+      const fields = this.source.state.declared;
+      const name = ref.path[0];
+      if (name === undefined || fields.has(name)) return true;
+      this.problems.error(this.at(node), `"${ref.name}": there is no "${name}" in $state${Hint.for(name, [...fields.keys()])}`);
+      return false;
     }
     if (target.kind !== 'key') return true;
     if (ref.inFilter && target.entry.value === node) return false;

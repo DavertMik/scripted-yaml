@@ -21,6 +21,7 @@ Let an agent write 99% of your application. Keep the important 1% under your dir
 - Each YAML spec can choose its own DSL
 - Structure checking—like TypeScript for YAML
 - **Property-based tests in the file**: state what must hold for every input; `scripted-yaml test` tries every combination and shows the smallest case that breaks it ([how](#rules-that-test-themselves))
+- **Formal specs in the file**: state what can happen and what must never break; `scripted-yaml test` tries every order of steps, and `scripted-yaml export tla` writes the spec as TLA+ ([how](#formal-specs))
 - Skills for writing rules, migrating business logic, and building an editor UI
 
 ## Application code and business rules
@@ -142,6 +143,30 @@ discount!: if vars.subtotal >= 200 then vars.subtotal * 0.10 else 0
 message: You save {{ discount }}.
 ```
 
+## Tests inside the spec
+
+When an agent writes the code *and* its tests, both can share the same mistake. So the checks sit in the
+spec, beside the rules you read and control, from the cheapest to the most thorough:
+
+<p align="center">
+  <img src="docs/images/tests-inside-the-spec.png" width="880"
+       alt="A pyramid of the checks a spec holds, from the base up: structure, mistakes found without running; examples, known inputs and known results; properties, every combination of inputs; formal spec, every order of steps, which exports to TLA+">
+</p>
+
+| Check | Question it answers | In the file | Run it |
+|---|---|---|---|
+| Structure | Is the file well formed? | `$schema` | `scripted-yaml validate` |
+| Examples | Do these inputs give these values? | `$tests` with `expect` | `scripted-yaml test` |
+| [Properties](#rules-that-test-themselves) | Does the rule hold for every combination of inputs? | `$tests` with `holds!` | `scripted-yaml test` |
+| [Formal spec](#formal-specs) | Can any order of steps break a rule? | `$state`, `$actions`, `$invariants` | `scripted-yaml test` |
+
+The top two usually need tools of their own: a property-based testing library, and a language such as TLA+ with
+its model checker. Here both are built in, use the same formulas as your rules, and run with one command. To go on
+with the tools of TLA+, export the formal spec: `scripted-yaml export tla checkout.yml`.
+
+These check the **spec**. That your **application** follows it is for unit, integration and end-to-end tests, and a
+formal spec gives them [the paths to follow](docs/formal-specs.md#checking-the-application): every action in every state.
+
 ## Rules that test themselves
 
 A rule file carries its tests. Beside the usual examples (these inputs, these values), write
@@ -179,6 +204,29 @@ pass     access.yml  Every item in the menu is allowed (18 cases)
 Any member of a team workspace could now invite people, and the failing case says so in one line:
 `plan: team`, everything else at its default. Paste it under `$tests` and it stays an example.
 More in [Testing rules: examples and properties](docs/testing.md).
+
+## Formal specs
+
+Some rules are about **what happens next**: a payment is settled, then refunded, and never settled
+twice. Write the states, the actions and what must never break, from [`examples/checkout.yml`](examples/checkout.yml):
+
+```yaml
+$actions:
+  settle:
+    when!: state.status = "pending"
+    set:
+      status: paid
+      settlements!: state.settlements + 1
+
+$invariants:
+  settled_once:
+    rule: A payment is settled at most once
+    holds!: state.settlements <= 1
+```
+
+`scripted-yaml test` walks every state the actions can reach, as a TLA+ model checker does. Forget the
+`when!`, and it shows the shortest path to the broken rule: `settle -> settle`. The same file then drives a test of your
+application, action by action, and `scripted-yaml export tla` writes it as TLA+. See [Formal specs](docs/formal-specs.md).
 
 ## Install
 
@@ -736,13 +784,14 @@ names it, as on the disk: with `rules/a.yml` and `config.dsl.yml`, `rules/a.yml`
 scripted-yaml validate <file>... [--markers sh,mdq] [--computed task]
 scripted-yaml parse <file> [--var NAME=value]... [--vars file.json] [--markers sh,mdq] [--computed task]
 scripted-yaml test <file>... [--markers sh,mdq] [--computed task]
+scripted-yaml export tla <file> [--out name.tla] [--var NAME=value]... [--vars file.json] [--markers sh,mdq] [--computed task]
 scripted-yaml skill [--install [local|global]]
 scripted-yaml templates
 scripted-yaml --version
 ```
 
 Every command first prints the name and version (`scripted-yaml <version>`) on stderr, so the output
-itself stays clean for a pipe. `validate` reports problems (exit 1 on errors). `test` runs the `$tests` of each file, examples and properties (exit 1 when one fails). `parse` outputs JSON; markers become
+itself stays clean for a pipe. `validate` reports problems (exit 1 on errors). `test` runs the `$tests` of each file, examples and properties, and checks its `$invariants` in every reachable state (exit 1 when one fails). `parse` outputs JSON; markers become
 `{ "marker": "sh", "source": "…" }`. Markdown files are read by their front matter.
 
 ```
@@ -754,6 +803,7 @@ ok       ui.yml
 
 - [Specification](SPEC.md): schemas, imports, inheritance, evaluation rules, and embedded tests.
 - [Testing rules](docs/testing.md): examples and properties in `$tests`, the values tried, and how to read a failure.
+- [Formal specs](docs/formal-specs.md): `$state`, `$actions` and `$invariants`, testing an application against them with fast-check, and how it compares with TLA+.
 - [Templates](docs/templates.md): what each `scripted-yaml/<name>` takes and gives; the files are in [`templates/`](templates).
 - [Examples](examples): shops, UI, RPG, state machines, menus, forms, routing, pipelines, and Markdown.
 
@@ -772,7 +822,7 @@ bun run build       # dist/index.js, dist/cli.js and the type declarations
 | `key:` | text or data; `{{ }}` inside text is a formula |
 | `key!:` | the value is a formula, written in FEEL |
 | `key!name:` | the value is handed to the application's function `name` |
-| `$keyword:` | inputs, conditions, repetition, schemas, imports, and embedded tests |
+| `$keyword:` | inputs, conditions, repetition, schemas, imports, embedded tests, and formal specs |
 
 Formulas use FEEL, not JavaScript. [Expression examples](docs/examples) · [Built-in functions](docs/functions.md) · [Full syntax](SPEC.md).
 

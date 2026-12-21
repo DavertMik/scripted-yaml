@@ -85,3 +85,6 @@ export class ValidationFailed extends ScriptedYamlError {
 
 /** Thrown by `resolve` when values are missing or a formula fails. */
 export class ResolveFailed extends ScriptedYamlError {}
+
+/** Thrown by `model.tla()` when a part of the spec cannot be written in the other language. Nothing is left out silently. */
+export class ExportFailed extends ScriptedYamlError {}

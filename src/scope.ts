@@ -10,6 +10,8 @@ export type Target =
   | { kind: 'builtin' }
   /** `vars`: the variables the application passes. */
   | { kind: 'vars' }
+  /** `state`: the fields of `$state`, in a file that has it. */
+  | { kind: 'state' }
   /** The `$as` name of a `$each!` item. */
   | { kind: 'each'; owner: MapNode }
   /** A name a schema says the application supplies (`with`). */
@@ -57,6 +59,7 @@ export class Scope {
       if (node.entry?.map.shape?.with[node.entry.name]?.includes(ref.head)) return { kind: 'given' };
     }
     if (ref.head === 'vars') return { kind: 'vars' };
+    if (ref.head === 'state' && this.source.root.get('$state')) return { kind: 'state' };
     const replaced = chain.find((node) => node.entry?.base)?.entry?.base;
     if (ref.head === 'base' && replaced) return { kind: 'base', entry: replaced };
 
@@ -100,7 +103,7 @@ export class Scope {
   /** The names a formula at this place could have meant, for "did you mean". */
   names(reader: Node): string[] {
     const keys = this.maps(reader).flatMap((map) => map.entries.filter((entry) => !entry.key.keyword).map((entry) => entry.name));
-    return ['vars', ...keys, ...this.source.functions.keys(), ...this.source.hosted.keys(), ...this.source.imported.keys()];
+    return ['vars', ...(this.source.root.get('$state') ? ['state'] : []), ...keys, ...this.source.functions.keys(), ...this.source.hosted.keys(), ...this.source.imported.keys()];
   }
 
   /** The name a `$each!` item gives each value: its `$as`, or `item`. */

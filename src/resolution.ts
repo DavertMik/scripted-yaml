@@ -62,6 +62,8 @@ export class Resolution {
     private readonly input: Record<string, unknown>,
     private readonly functions: Record<string, unknown> = {},
     private readonly markers: Markers = { functions: {}, computed: new Set() },
+    /** The fields of `$state` as formulas read them. */
+    private readonly state: Record<string, unknown> = source.start,
   ) {
     this.scope = new Scope(source);
     const { values, missing, mismatches } = source.variables.values(input);
@@ -69,6 +71,8 @@ export class Resolution {
     const at = source.root.get('$vars') ?? source.root;
     if (missing.length > 0) this.fail(at, `missing required variable${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}`);
     if (mismatches.length > 0) this.fail(at, mismatches.join('; '));
+    const misfits = source.misfits(this.state);
+    if (misfits.length > 0) this.fail(source.root.get('$state') ?? source.root, misfits.join('; '));
     const wrong = [...source.hosted.values()].map((hosted) => hosted.mismatch(functions[hosted.name])).filter((why) => why !== undefined);
     if (wrong.length > 0) this.fail(source.root.get('$functions') ?? source.root, wrong.join('; '));
   }
@@ -79,6 +83,11 @@ export class Resolution {
     if (this.broken.length > 0) throw new ResolveFailed(this.broken);
     for (const settle of this.afterwards) settle();
     return result;
+  }
+
+  /** One node computed on its own, such as the `when!` of an action. */
+  part(node: Node): unknown {
+    return this.output(node, this.top);
   }
 
   /** The file as a formula of another file sees it: a node with `$value` is that value. */
@@ -331,6 +340,10 @@ export class Resolution {
           bag[ref.path[0]] = this.vars[ref.path[0]] ?? null;
           this.varsRead.add(ref.path[0]);
         }
+      } else if (target.kind === 'state') {
+        const bag = (context.state ??= {}) as Record<string, unknown>;
+        if (ref.path[0] === undefined) Object.assign(bag, this.state);
+        else bag[ref.path[0]] = this.state[ref.path[0]] ?? null;
       } else if (target.kind === 'builtin') {
         Builtins.provide(context, ref.head);
       } else if (target.kind === 'each') {

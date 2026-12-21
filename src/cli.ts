@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { basename, extname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { mdq } from 'mdq-cli';
-import { type Marker, type Problem, ScriptedYaml, ScriptedYamlError } from './index.js';
+import { type Marker, type Problem, ScriptedYaml, ScriptedYamlError, TlaSpec } from './index.js';
 import { Skills } from './skills.js';
 import { Templates } from './templates.js';
 
@@ -30,6 +30,8 @@ class Arguments {
   /** Markers whose value is checked and computed like any value: `--computed task`. They are markers too. */
   readonly computed: string[];
   readonly install: boolean;
+  /** The file to write to; undefined for stdout. */
+  readonly out: string | undefined;
   private readonly pairs: string[];
   private readonly varsFile: string | undefined;
 
@@ -44,6 +46,7 @@ class Arguments {
     this.computed = (parsed.values.computed ?? '').split(',').filter((name) => name !== '');
     this.markers = [...new Set([...(parsed.values.markers ?? '').split(',').filter((name) => name !== ''), ...this.computed])];
     this.install = parsed.values.install ?? false;
+    this.out = parsed.values.out;
     this.pairs = parsed.values.var ?? [];
     this.varsFile = parsed.values.vars;
   }
@@ -76,6 +79,7 @@ class Arguments {
         markers: { type: 'string' },
         computed: { type: 'string' },
         install: { type: 'boolean' },
+        out: { type: 'string' },
       },
     });
   }
@@ -162,7 +166,7 @@ class TestCommand extends Command {
         if (results.length === 0) lines.push(`no tests ${file}`);
         for (const result of results) {
           failed ||= !result.passed;
-          lines.push(`${result.passed ? 'pass' : 'FAIL'}     ${file}  ${result.about}${result.cases > 1 ? ` (${result.cases} cases)` : ''}`, ...result.failures.map((failure) => `           ${failure}`));
+          lines.push(`${result.passed ? 'pass' : 'FAIL'}     ${file}  ${result.about}${result.cases > 1 ? ` (${result.cases} ${result.unit})` : ''}`, ...result.failures.map((failure) => `           ${failure}`));
         }
       } catch (error) {
         failed = true;
@@ -172,6 +176,37 @@ class TestCommand extends Command {
       console.log(lines.join('\n'));
     }
     return failed ? 1 : 0;
+  }
+}
+
+class ExportCommand extends Command {
+  readonly usage = 'scripted-yaml export tla <file> [--out name.tla] [--var NAME=value]... [--vars file.json] [--markers sh,mdq] [--computed task]';
+
+  async run(args: Arguments): Promise<number> {
+    const [format, file, ...more] = args.files;
+    if (format !== 'tla') throw new UsageError(format === undefined ? 'export needs a format: tla' : `export does not know the format "${format}"; it writes tla`);
+    if (file === undefined || more.length > 0) throw new UsageError('export tla takes one file');
+    const name = args.out === undefined ? undefined : basename(args.out, '.tla');
+    if (name !== undefined && (extname(args.out!) !== '.tla' || !TlaSpec.isName(name))) throw new UsageError(`--out names a .tla file with letters, digits and _, starting with a letter: TLA+ names the module by its file; not "${args.out}"`);
+    const vars = args.vars;
+    try {
+      const document = await new ScriptedYaml({ markers: this.placeholders(args.markers), computed: args.computed }).loadText(this.read(file), { file });
+      const spec = document.model({ vars }).tla({ name });
+      if (args.out === undefined) {
+        // TLA+ reads nothing after the end of a module, so one output can hold both files.
+        console.log(`${spec.module}\nSave the module as ${spec.name}.tla, and this as ${spec.name}.cfg beside it, for TLC:\n\n${spec.config.trimEnd()}`);
+        return 0;
+      }
+      const config = args.out.replace(/\.tla$/, '.cfg');
+      writeFileSync(args.out, spec.module);
+      writeFileSync(config, spec.config);
+      console.log(`wrote    ${args.out}\nwrote    ${config}`);
+      return 0;
+    } catch (error) {
+      if (error instanceof ScriptedYamlError) console.error(error.problems.map((problem) => this.line(problem)).join('\n'));
+      else console.error(`error    ${file}  ${(error as Error).message}`);
+      return 1;
+    }
   }
 }
 
@@ -214,7 +249,7 @@ class Product {
 
 /** The `scripted-yaml` command line: validate files, print one file resolved, or install the agent skills. */
 class Cli {
-  private readonly commands: Record<string, Command> = { validate: new ValidateCommand(), parse: new ParseCommand(), test: new TestCommand(), skill: new SkillCommand(), templates: new TemplatesCommand() };
+  private readonly commands: Record<string, Command> = { validate: new ValidateCommand(), parse: new ParseCommand(), test: new TestCommand(), export: new ExportCommand(), skill: new SkillCommand(), templates: new TemplatesCommand() };
 
   private readonly product = new Product();
 
@@ -225,7 +260,10 @@ class Cli {
       '',
       '  validate  prints the problems of each file; the exit code is 1 when there is an error',
       '  parse     prints the file as JSON, every formula computed from the variables given',
-      '  test      runs the $tests of each file; the exit code is 1 when a test fails or a file has an error',
+      '  test      runs the $tests of each file and checks its $invariants in every reachable state;',
+      '            the exit code is 1 when a test fails or a file has an error',
+      '  export    writes $state, $actions and $invariants as TLA+, to stdout, or with --out to a',
+      '            .tla file and the .cfg file its model checker TLC reads beside it',
       '  skill     prints the skills that teach a coding agent to write these files and to move',
       '            application logic into them; --install copies them into .claude/skills and',
       '            .agents/skills of this project (local, the default) or of your home (global)',
