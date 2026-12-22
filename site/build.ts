@@ -1,7 +1,8 @@
 // Builds the site into _site/: `bun run site`.
 // Every case is two real files, site/cases/<id>.yml (or an example of the repo) and site/cases/<id>.ts.
 // The build fails when a YAML file has a problem, a TypeScript snippet does not type-check, or the demo does not bundle.
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ScriptedYaml } from '../src/index.ts';
 
@@ -99,7 +100,29 @@ for (const item of cases) {
 const tsc = Bun.spawnSync(['bunx', 'tsc', '-p', join(here, 'tsconfig.json'), '--noEmit'], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
 if (tsc.exitCode !== 0) fail(`the snippets do not type-check:\n${tsc.stdout.toString()}${tsc.stderr.toString()}`);
 
-// 3. The page, the images and the demo.
+// 3. The tests section: examples/access.yml as written and after a careless edit, and what
+//    `scripted-yaml test` prints for each, run now. The edit must break a property and no example.
+const testing = (() => {
+  const yaml = readFileSync(join(root, 'examples/access.yml'), 'utf8').trimEnd();
+  const careful = 'invite!: manager and vars.plan = "team"';
+  if (!yaml.includes(careful)) fail('examples/access.yml lost the invite rule the tests section edits');
+  const careless = yaml.replace(careful, 'invite!: vars.plan = "team"');
+  const run = (text: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'sy-site-'));
+    writeFileSync(join(dir, 'access.yml'), `${text}\n`);
+    const result = Bun.spawnSync(['bun', join(root, 'src/cli.ts'), 'test', 'access.yml'], { cwd: dir, stdout: 'pipe', stderr: 'pipe' });
+    rmSync(dir, { recursive: true, force: true });
+    return { code: result.exitCode, out: result.stdout.toString().trimEnd() };
+  };
+  const passing = run(yaml);
+  const failing = run(careless);
+  if (passing.code !== 0) fail(`examples/access.yml: its tests fail:\n${passing.out}`);
+  const fails = failing.out.split('\n').filter((line) => line.startsWith('FAIL'));
+  if (failing.code !== 1 || fails.length !== 1 || !fails[0]!.includes('cases)')) fail(`the careless edit should break one property and no example:\n${failing.out}`);
+  return { yaml, careless, passing: passing.out, failing: failing.out };
+})();
+
+// 4. The page, the images and the demo.
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'images'), { recursive: true });
 const data = cases.map((item) => ({
@@ -114,13 +137,14 @@ const data = cases.map((item) => ({
   demo: item.demo ?? false,
 }));
 const page = readFileSync(join(here, 'index.html'), 'utf8');
-if (!page.includes('/*CASES*/[]')) fail('site/index.html lost its /*CASES*/[] marker');
+for (const marker of ['/*CASES*/[]', '/*TESTING*/null']) if (!page.includes(marker)) fail(`site/index.html lost its ${marker} marker`);
 // `</` inside a script would end it: escape it in the data.
-writeFileSync(join(out, 'index.html'), page.replace('/*CASES*/[]', () => JSON.stringify(data).replaceAll('</', '<\\/')));
+const script = (value: unknown) => JSON.stringify(value).replaceAll('</', '<\\/');
+writeFileSync(join(out, 'index.html'), page.replace('/*CASES*/[]', () => script(data)).replace('/*TESTING*/null', () => script(testing)));
 for (const image of ['spec-and-agent.svg', 'rules-define-code.svg']) cpSync(join(root, 'docs/images', image), join(out, 'images', image));
 writeFileSync(join(out, '.nojekyll'), '');
 
 const bundle = await Bun.build({ entrypoints: [join(here, 'demo.ts')], outdir: out, target: 'browser', minify: true, naming: 'demo.js' });
 if (!bundle.success) fail(`the demo does not bundle:\n${bundle.logs.map(String).join('\n')}`);
 
-console.log(`_site/: ${cases.length} cases, every YAML file valid, every snippet type-checked, demo bundled`);
+console.log(`_site/: ${cases.length} cases, every YAML file valid, every snippet type-checked, the tests section run, demo bundled`);

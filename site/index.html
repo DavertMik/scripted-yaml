@@ -131,6 +131,16 @@ body.resizing{cursor:col-resize;user-select:none}
 .out{font-size:15px;line-height:1.8;background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:14px 16px}
 .out b{color:var(--blue);font-weight:500}
 .cap{font-size:15px;color:var(--muted);margin:10px 0 0}
+/* tests: the file as written or after a careless edit, and what the test command prints */
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:10px;padding:3px;gap:3px;background:var(--ground);margin:0 0 16px}
+.seg button{border:0;min-height:36px;background:transparent}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--deep);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+#tests-out{white-space:pre-wrap}
+.pane pre .ln.chg{background:#fee2e2;box-shadow:inset 3px 0 0 var(--bad)}
+.pane pre .ln.cx{background:var(--tint);box-shadow:inset 3px 0 0 var(--blue)}
+.tp-ok{color:var(--ok);font-weight:600}.tp-bad{color:var(--bad);font-weight:600}.tp-cmd{color:var(--muted)}.tp-n{color:var(--muted)}
+.pane header .exit{font:600 13px "Fira Code",monospace;margin-left:auto;align-self:center;padding:2px 10px;border-radius:99px;background:#d1fae5;color:var(--ok)}
+.pane header .exit.bad{background:#fee2e2;color:var(--bad)}
 label.chk{display:inline-flex;gap:8px;align-items:center;min-height:40px;margin-right:16px;font-size:16px}
 label.chk input{width:18px;height:18px;accent-color:var(--blue)}
 
@@ -189,8 +199,20 @@ body.lock{overflow:hidden}
     <div><code>$schema / $dsl</code><p>Which keys a file has, checked like TypeScript checks a type.</p></div>
     <div><code>$functions</code><p>Helpers in the file, or functions the app passes in. Every name is declared.</p></div>
     <div><code>$extends</code><p>Patch a base file, or build on a bundled template: state machine, forms, navigation.</p></div>
-    <div><code>$tests</code><p>Examples that run with <code>scripted-yaml test</code>, so a changed rule proves itself.</p></div>
+    <div><code>$tests</code><p>Examples, and properties that must hold for every input. <code>scripted-yaml test</code> tries every combination.</p></div>
   </div>
+</section>
+
+<section class="case" id="tests" aria-labelledby="tests-h">
+  <div class="chead"><div><h2 id="tests-h">Rules that test themselves</h2>
+    <p class="live">Beside examples, a file states <strong>properties</strong>: what must hold for every input. <code>scripted-yaml test</code> tries every combination of the variables a rule reads and prints the smallest case that breaks it. Property-based testing in one line of YAML, with no test code. <a href="https://github.com/DavertMik/scripted-yaml/blob/main/docs/testing.md">How to write them</a></p></div></div>
+  <div class="seg" role="group" aria-label="Which version of the file"><button type="button" data-v="passing" aria-pressed="true">As written</button><button type="button" data-v="failing" aria-pressed="false">After a careless edit</button></div>
+  <div class="cmp">
+    <div class="pane" data-col="yaml"><header><span class="lbl">Rules</span><span class="file">rules/access.yml</span></header><pre id="tests-yaml"></pre></div>
+    <div class="gut" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the two columns" title="Drag to resize. Double-click for equal columns."></div>
+    <div class="pane" data-col="ts"><header><span class="lbl">scripted-yaml test</span><span class="file">access.yml</span><span class="exit" id="tests-exit">exit 0</span></header><pre id="tests-out" aria-live="polite"></pre></div>
+  </div>
+  <p class="cap" id="tests-cap"></p>
 </section>
 
 <div id="cases"></div>
@@ -199,7 +221,7 @@ body.lock{overflow:hidden}
   <h2 id="skills-h">Skills for coding agents</h2>
   <p class="live">Teach Claude Code, Codex or OpenCode to write rule files, move logic out of your code into them, and build an editor for them.</p>
   <div class="skills">
-    <div class="skill"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 14l2 2 4-4"/></svg></span><code>scripted-yaml</code><p>Writes and checks rule files: formulas, <code>$vars</code>, <code>$schema</code>, <code>$tests</code>, and <code>scripted-yaml validate</code>.</p></div>
+    <div class="skill"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 14l2 2 4-4"/></svg></span><code>scripted-yaml</code><p>Writes and checks rule files: formulas, <code>$vars</code>, <code>$schema</code>, <code>$tests</code> with properties, and <code>scripted-yaml validate</code>.</p></div>
     <div class="skill"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h11M11 3l4 4-4 4M20 17H9M13 13l-4 4 4 4"/></svg></span><code>scripted-yaml-convert</code><p>Moves business rules out of application code into short YAML files, with tests that prove nothing changed.</p></div>
     <div class="skill"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg></span><code>scripted-yaml-ui</code><p>Builds an admin page to review and edit the files: a control per field, raw YAML on demand.</p></div>
   </div>
@@ -296,7 +318,7 @@ const lines=h=>h.split('\n').map(l=>{const m=l.match(/^(<span[^>]*>)?( *)/);retu
 
 /* ---------- the cases: the rules first, then the TypeScript that applies them ---------- */
 const COLS=[['yaml','Rules'],['ts','Rules applied in TypeScript']];
-document.getElementById('toc').innerHTML='<a href="#sugar">Syntax</a>'+cases.map(c=>'<a href="#'+c.id+'">'+esc(c.nav)+'</a>').join('')+'<a href="#skills">Skills</a>';
+document.getElementById('toc').innerHTML='<a href="#sugar">Syntax</a><a href="#tests">Tests</a>'+cases.map(c=>'<a href="#'+c.id+'">'+esc(c.nav)+'</a>').join('')+'<a href="#skills">Skills</a>';
 const pane=(c,k,label)=>'<div class="pane" data-col="'+k+'"><header><span class="lbl">'+label+'</span><span class="file">'+esc(k==='yaml'?c.file:c.tsFile)+'</span><button data-copy="'+c.id+'" data-k="'+k+'">Copy</button></header><pre>'+lines(k==='yaml'?hlYaml(c.yaml):hlTs(c.ts))+'</pre></div>';
 const gut='<div class="gut" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the two columns" title="Drag to resize. Double-click for equal columns."></div>';
 document.getElementById('cases').innerHTML=cases.map(c=>`
@@ -305,6 +327,35 @@ document.getElementById('cases').innerHTML=cases.map(c=>`
   <div class="cmp">${pane(c,'yaml',COLS[0][1])}${gut}${pane(c,'ts',COLS[1][1])}</div>
   ${c.demo?'<div class="demo">'+demoHtml()+'</div>':''}
 </section>`).join('');
+
+/* ---------- tests: the file and what `scripted-yaml test` printed for it when the site was built ---------- */
+const testing=/*TESTING*/null;
+const CAPS={
+  passing:'Two examples, four properties. The examples try one case each; the properties try 63: every plan, every role, with and without a trial.',
+  failing:'The invite rule lost <code>manager and</code>. Both examples still pass. The property finds that any member of a team workspace could now invite, and gives the smallest case as a test line to paste.'};
+function marked(h,pick){return h.split('\n').map((l,i)=>{const m=l.match(/^(<span[^>]*>)?( *)/);return '<span class="ln'+(pick(i)?' '+pick(i):'')+'" style="--i:'+m[2].length+'ch">'+((m[1]||'')+l.slice(m[0].length)||' ')+'</span>'}).join('')}
+function hlOut(src){
+  return esc('$ scripted-yaml test access.yml')+'\n'+src.split('\n').map(l=>{
+    let m=l.match(/^(pass|FAIL)( +)(\S+)( +)(.*?)( \(\d+ cases\))?$/);
+    if(m)return sp(m[1]==='pass'?'tp-ok':'tp-bad',m[1])+esc(m[2])+sp('tp-n',m[3])+esc(m[4])+esc(m[5])+(m[6]?sp('tp-n',m[6]):'');
+    m=l.match(/^( +)(- .*)$/);
+    if(m)return esc(m[1])+hlVal(m[2]);
+    return esc(l);
+  }).join('\n');
+}
+function showTests(v){
+  if(!testing)return;
+  const yaml=v==='failing'?testing.careless:testing.yaml,out=testing[v];
+  const yl=yaml.split('\n'),changed=yl.findIndex(l=>l.includes('invite!:'));
+  document.getElementById('tests-yaml').innerHTML=marked(hlYaml(yaml),i=>v==='failing'&&i===changed?'chg':'');
+  const ol=('x\n'+out).split('\n');
+  document.getElementById('tests-out').innerHTML=marked(hlOut(out),i=>/^ +- \{/.test(ol[i])?'cx':'');
+  const ex=document.getElementById('tests-exit');ex.textContent=v==='failing'?'exit 1':'exit 0';ex.classList.toggle('bad',v==='failing');
+  document.getElementById('tests-cap').innerHTML=CAPS[v];
+  document.querySelectorAll('#tests .seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+}
+document.querySelector('#tests .seg').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)showTests(b.dataset.v)});
+showTests('passing');
 
 /* ---------- resizable columns, shared by every case, kept between visits ---------- */
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(_){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};

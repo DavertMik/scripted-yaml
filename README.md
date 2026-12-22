@@ -20,6 +20,7 @@ Let an agent write 99% of your application. Keep the important 1% under your dir
 - Declare state machines, UIs, and business processes in YAML
 - Each YAML spec can choose its own DSL
 - Structure checking—like TypeScript for YAML
+- **Property-based tests in the file**: state what must hold for every input; `scripted-yaml test` tries every combination and shows the smallest case that breaks it ([how](#rules-that-test-themselves))
 - Skills for writing rules, migrating business logic, and building an editor UI
 
 ## Application code and business rules
@@ -140,6 +141,44 @@ $vars:
 discount!: if vars.subtotal >= 200 then vars.subtotal * 0.10 else 0
 message: You save {{ discount }}.
 ```
+
+## Rules that test themselves
+
+A rule file carries its tests. Beside the usual examples (these inputs, these values), write
+**properties**: what must hold for *every* input. `scripted-yaml test` tries every combination of the
+variables a rule reads and shows the smallest case that breaks it. That is property-based testing,
+in one line of YAML and with no test code.
+
+From [`examples/access.yml`](examples/access.yml), what a user may do by plan, role and trial:
+
+```yaml
+$tests:
+  - { about: A free member sees only Upgrade, vars: {}, expect: { menu.id: [upgrade] } }
+  - { about: A team owner sees everything but Upgrade, vars: { plan: team, role: owner }, expect: { menu.id: [export, invite, billing] } }
+  - { about: Only a manager invites, for: all, holds!: not(can.invite) or manager }
+  - { about: Billing is for the owner alone, for: all, holds!: 'list contains(menu.id, "billing") = (vars.role = "owner")' }
+  - { about: Upgrade shows exactly on the free plan, for: all, holds!: 'list contains(menu.id, "upgrade") = (vars.plan = "free")' }
+  - { about: Every item in the menu is allowed, for: all, holds!: 'every item in menu satisfies item.id = "upgrade" or get value(can, item.id)' }
+```
+
+Someone "simplifies" the invite rule to `invite!: vars.plan = "team"`. Both examples still pass. The property does not:
+
+```
+$ scripted-yaml test access.yml
+pass     access.yml  A free member sees only Upgrade
+pass     access.yml  A team owner sees everything but Upgrade
+FAIL     access.yml  Only a manager invites (9 cases)
+           does not hold: not(can.invite) or manager
+           smallest failing case:
+             - { about: Only a manager invites, vars: { plan: team }, expect: { can.invite: true, manager: false } }
+pass     access.yml  Billing is for the owner alone (18 cases)
+pass     access.yml  Upgrade shows exactly on the free plan (18 cases)
+pass     access.yml  Every item in the menu is allowed (18 cases)
+```
+
+Any member of a team workspace could now invite people, and the failing case says so in one line:
+`plan: team`, everything else at its default. Paste it under `$tests` and it stays an example.
+More in [Testing rules: examples and properties](docs/testing.md).
 
 ## Install
 
@@ -703,7 +742,7 @@ scripted-yaml --version
 ```
 
 Every command first prints the name and version (`scripted-yaml <version>`) on stderr, so the output
-itself stays clean for a pipe. `validate` reports problems (exit 1 on errors). `test` runs the `$tests` of each file (exit 1 when one fails). `parse` outputs JSON; markers become
+itself stays clean for a pipe. `validate` reports problems (exit 1 on errors). `test` runs the `$tests` of each file, examples and properties (exit 1 when one fails). `parse` outputs JSON; markers become
 `{ "marker": "sh", "source": "…" }`. Markdown files are read by their front matter.
 
 ```
@@ -714,6 +753,7 @@ ok       ui.yml
 ## Reference
 
 - [Specification](SPEC.md): schemas, imports, inheritance, evaluation rules, and embedded tests.
+- [Testing rules](docs/testing.md): examples and properties in `$tests`, the values tried, and how to read a failure.
 - [Templates](docs/templates.md): what each `scripted-yaml/<name>` takes and gives; the files are in [`templates/`](templates).
 - [Examples](examples): shops, UI, RPG, state machines, menus, forms, routing, pipelines, and Markdown.
 
@@ -742,7 +782,7 @@ The package carries three skills for coding agents:
 
 | Skill | For |
 |---|---|
-| [`scripted-yaml`](skills/scripted-yaml/SKILL.md) | writing and checking scripted-yaml files: formulas, `$vars`, `$schema`, `$dsl`, `$tests`, and `scripted-yaml validate` |
+| [`scripted-yaml`](skills/scripted-yaml/SKILL.md) | writing and checking scripted-yaml files: formulas, `$vars`, `$schema`, `$dsl`, `$tests` with examples and properties, and `scripted-yaml validate` |
 | [`scripted-yaml-convert`](skills/scripted-yaml-convert/SKILL.md) | moving business rules out of application code into short YAML files, with tests proving nothing changed |
 | [`scripted-yaml-ui`](skills/scripted-yaml-ui/SKILL.md) | building an admin UI to review and edit the files: cards, a sidebar form, a control per field, raw YAML on demand, saving to local files in development only |
 
