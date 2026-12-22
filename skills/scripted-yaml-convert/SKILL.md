@@ -113,7 +113,7 @@ keys the code needs. Keep the old rules until step 7 is done.
 
 1. `scripted-yaml validate <file>` prints `ok` and the file name.
 2. `scripted-yaml test <file>` prints `pass` for every test of the file. The tests the code
-   already had still pass.
+   already had still pass. Add both commands to the test script and CI (`pipeline.md`, scripted-yaml).
 3. For a few inputs, the old rules and the new file give the same value. Check the edges: zero, an
    empty list, the smallest plan. Where the old code rounds, round in the formula too:
    `round half up(total, 2)`.
