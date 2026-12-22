@@ -144,6 +144,9 @@ document, so a change to one field touches only that field's lines.
 | `$vars` | a table: name, required / optional / default, `about`, `secret` as an icon toggle |
 | `$functions` | rows of signature `name(a, b)` and formula |
 | `$tests` | a table: about, vars, expect; *(later)* a Run button that calls `test` and marks each row pass or fail |
+| `$tests` property (`holds!`, `for`) | a row with the formula and what `for` tries; a failing one shows the smallest failing case, with a button that adds it as an example |
+| `$state` | a table: field, default, `values` or `min`–`max`, `about` |
+| `$actions`, `$invariants` | a card per action (`when!`, then the fields `set` changes); a card per invariant, its `rule` as the title and `holds!` below, with pass or fail and the shortest way there from `test` |
 | `$import`, `$dsl`, `$extends` | read-only chips with the path, link to the other file's card |
 | anything not recognised | a small YAML editor for that node only. Never drop a key. |
 

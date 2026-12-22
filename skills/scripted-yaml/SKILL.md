@@ -49,7 +49,7 @@ stages:
   named by its `id`: `stages.plan.when`. A bare name is looked up among sibling keys, then each
   enclosing map, then the top of the file. Keys a formula reads must be identifiers: `test_command`.
 - **`$vars`** declares the inputs; read them as `vars.NAME`. Required unless `optional: true` or a `default`.
-  Unset or empty is null. Values are not converted: text stays text. `values: [a, b]` lists the only values it takes.
+  Unset or empty is null. Values are not converted: text stays text. `values: [a, b]` lists the only values it takes; `type: integer` with `min` and `max` bounds a number. `resolve` refuses anything else, and a property (`for: all`) tries each value.
 - **`$value`** makes a map a value: `prerequisites.staging` is the boolean, `prerequisites.staging.message`
   the text. One formula cannot read both of the same map.
 - **Keys are definitions, not steps.** Order means nothing; a key is computed when first read, once.
