@@ -67,7 +67,7 @@ In this order, each only as far as the code needs:
 5. **Structure**: a `$dsl` file only when several files have the same format. For one file the
    shape is written in the file itself, as `$schema`, or left out.
 6. **`$tests`**: one per branch of the old code, with the numbers the old code gives. Rules are
-   block YAML, one key per line; each test is one line: `- { about: …, vars: { … }, expect: { … } }`.
+   block YAML, one key per line; each test is one line: `- { about: …, vars: { … }, expect: { … } }`. What the old code guaranteed for EVERY input is a property (`holds!`, `for: all`); a rule about the order of events (a payment, an order) is a formal spec (`$state`, `$actions`, `$invariants`). Read `properties.md` and `formal-specs.md` of the scripted-yaml skill.
 
 A state machine, a menu or a form starts from a template of the package (`scripted-yaml templates`),
 not from an empty file.
