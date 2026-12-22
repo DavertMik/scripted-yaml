@@ -12,9 +12,11 @@ import { Variables } from './variables.js';
 /** One file as written: its tree after `$extends`, and what its top `$` keys say. Nothing is computed. */
 export class Source {
   /** `$` keys that are words of the language at the top of a file, not data. */
-  static readonly rootKeywords = ['$vars', '$functions', '$import', '$schema', '$dsl', '$extends', '$tests'];
+  static readonly rootKeywords = ['$vars', '$functions', '$import', '$schema', '$dsl', '$extends', '$tests', '$state', '$actions', '$invariants'];
 
   readonly variables = new Variables();
+  /** The fields of `$state`. */
+  readonly state = new Variables('$state', 'field');
   /** `$functions`, by name. */
   readonly functions = new Map<string, Entry>();
   /** `$functions` without a formula: the application passes them, by name. */
@@ -31,6 +33,8 @@ export class Source {
     private readonly problems: Problems,
   ) {
     this.variables.add(root.get('$vars')?.value, problems);
+    const state = root.get('$state')?.value;
+    if (state instanceof MapNode) this.state.add(state, problems);
     this.readFunctions(root.get('$functions')?.value);
     this.readImports(root.get('$import')?.value);
     const dsl = this.readDsl(root.get('$dsl'));
@@ -47,6 +51,20 @@ export class Source {
   get tests(): unknown[] {
     const tests = this.root.get('$tests')?.value.toData();
     return Array.isArray(tests) ? tests : [];
+  }
+
+  /** The state a model starts in: the default of each field of `$state`. */
+  get start(): Record<string, unknown> {
+    return Object.fromEntries([...this.state.declared.values()].map((field) => [field.name, field.default]));
+  }
+
+  /** What is wrong with a state: a field missing, unknown, or outside what `$state` allows. */
+  misfits(state: Record<string, unknown>): string[] {
+    const fields = this.state.declared;
+    const missing = [...fields.keys()].filter((name) => state[name] === undefined).map((name) => `the state has no "${name}"`);
+    const unknown = Object.keys(state).filter((name) => !fields.has(name)).map((name) => `"${name}" is not a field of $state`);
+    const wrong = [...fields.values()].map((field) => field.mismatch(state[field.name] ?? null)).filter((why) => why !== undefined);
+    return [...missing, ...unknown, ...wrong];
   }
 
   private readFunctions(node: Node | undefined): void {

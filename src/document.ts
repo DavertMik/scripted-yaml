@@ -1,9 +1,10 @@
 import type { HostFunction } from './functions.js';
 import type { Imported } from './importers.js';
 import { MergedForm } from './merged.js';
+import { type Exploration, Model, type State } from './model.js';
 import { Property, type TestSpec } from './property.js';
 import { type Entry, ListNode, MapNode, type Node } from './node.js';
-import type { Problems } from './problem.js';
+import { type Problems, ScriptedYamlError } from './problem.js';
 import { Resolution } from './resolution.js';
 import { Scope } from './scope.js';
 import type { Source } from './source.js';
@@ -24,6 +25,8 @@ export interface ResolveOptions {
   vars?: Record<string, unknown>;
   /** By name. Each must be synchronous: a formula cannot wait. */
   functions?: Record<string, unknown>;
+  /** The state formulas read as `state.NAME`, every field of `$state`. The defaults when left out. */
+  state?: State;
 }
 
 /** The result of one test of `$tests`. */
@@ -34,6 +37,8 @@ export class TestResult {
     readonly failures: string[],
     /** How many combinations of variables the test tried: 1 without `for`. */
     readonly cases = 1,
+    /** What `cases` counts: combinations of variables, or the states an invariant was checked in. */
+    readonly unit: 'cases' | 'states' = 'cases',
   ) {}
 
   get passed(): boolean {
@@ -130,7 +135,16 @@ export class Document {
    */
   // biome-ignore lint/suspicious/noExplicitAny: the shape is the file's own
   resolve(options: ResolveOptions = {}): any {
-    return new Resolution(this.source, this.imports, options.vars ?? {}, options.functions, this.markers).run();
+    return new Resolution(this.source, this.imports, options.vars ?? {}, options.functions, this.markers, options.state).run();
+  }
+
+  /**
+   * The formal part of the file: `$state`, `$actions` and `$invariants`. With it a test walks the
+   * application and the file side by side. `vars` and `functions` are those of `resolve`.
+   */
+  model(options: Omit<ResolveOptions, 'state'> = {}): Model {
+    if (!this.source.root.get('$state')) throw new Error(`${this.file} has no $state, so it has no model`);
+    return new Model(this.source, (state) => new Resolution(this.source, this.imports, options.vars ?? {}, options.functions, this.markers, state));
   }
 
   /**
@@ -148,14 +162,42 @@ export class Document {
    * equal as FEEL's `=` says. A key is a path to a key of the file as problems name it
    * (`stages.write-plan.when`), or a formula. The functions the file declares for the application
    * to pass are given as `functions`, the same for every test.
+   *
+   * A file with `$actions` or `$invariants` is also explored: one result per invariant, checked in every
+   * reachable state, and one for the actions.
    */
   test(options: { functions?: Record<string, unknown> } = {}): TestResult[] {
-    return this.source.tests.map((test, index) => {
+    const tests = this.source.tests.map((test, index) => {
       const spec = (test ?? {}) as TestSpec;
       const resolve = (vars: Record<string, unknown>) => new Resolution(this.source, this.imports, vars, options.functions, this.markers);
       const { failures, cases } = new Property(spec, this.source.variables, resolve).run();
       return new TestResult(spec.about ?? `test ${index + 1}`, failures, cases);
     });
+    return this.source.root.get('$actions') || this.source.root.get('$invariants') ? [...tests, ...this.explored(this.model(options))] : tests;
+  }
+
+  /** What exploring the model found, as test results. What the walk did not finish checking does not pass. */
+  private explored(model: Model): TestResult[] {
+    let found: Exploration;
+    try {
+      found = model.explore();
+    } catch (error) {
+      if (!(error instanceof ScriptedYamlError)) throw error;
+      return [new TestResult('The model', [error.message])];
+    }
+    const way = (path: string[]) => (path.length > 0 ? path.join(' -> ') : 'the start');
+    const cut = found.complete ? [] : [`not checked in every state: stopped at ${found.states}; bound the numbers of $state with min and max`];
+    const invariants = model.invariants.map((name) => {
+      const broken = found.counterexamples.find((counterexample) => counterexample.invariant === name);
+      const failures = broken ? [broken.problem ?? `does not hold: ${model.formula(name)}`, `shortest way there: ${way(broken.path)}`, `state: ${JSON.stringify(broken.state)}`] : cut;
+      return new TestResult(model.rule(name), failures, found.states, 'states');
+    });
+    const actions = [
+      ...found.errors.slice(0, 1).flatMap(({ path, message }) => [message, `shortest way there: ${way(path)}`]),
+      ...found.never.map((name) => `no reachable state allows "${name}"`),
+      ...cut,
+    ];
+    return [...invariants, new TestResult('Every action can happen and keeps to $state', actions, found.states, 'states')];
   }
 
   /** The file as a formula of another file reads it, when it is imported with `$import`. */

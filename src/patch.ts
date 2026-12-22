@@ -4,7 +4,7 @@ import type { Problems } from './problem.js';
 /** Applies a file that starts with `$extends` to its base. The base tree is changed in place. */
 export class Patch {
   /** Keys of the patch's top level that are merged into the base, not matched against it. */
-  private static readonly merged = ['$vars', '$functions', '$import', '$tests', '$schema'];
+  private static readonly merged = ['$vars', '$functions', '$import', '$tests', '$schema', '$state', '$actions', '$invariants'];
   private static readonly replaced = ['$dsl'];
   /** The lists of a `$schema` that a patch adds to. */
   private static readonly fieldLists = ['required', 'optional'];

@@ -47,6 +47,22 @@ const produced: Record<keyof typeof FeelNode, [formula: string, text: string]> =
   Type: ['total instance of number', 'number'],
   Name: ['for n in items return n * 2', 'n'],
   NamedParameter: ['f(n: 1)', 'n: 1'],
+  ParenthesizedExpression: ['(a + 1) * 2', '(a + 1)'],
+  Disjunction: ['a or b', 'a or b'],
+  Conjunction: ['a and b', 'a and b'],
+  Comparison: ['a <= b', 'a <= b'],
+  ArithmeticExpression: ['a - b', 'a - b'],
+  IfExpression: ['if a then 1 else 2', 'if a then 1 else 2'],
+  FunctionDefinition: ['function(n) n + 1', 'function(n) n + 1'],
+  NumericLiteral: ['a = -1', '-1'],
+  StringLiteral: ['a = "b"', '"b"'],
+  BooleanLiteral: ['a = true', 'true'],
+  List: ['a in [1, 2]', '[1, 2]'],
+  Interval: ['a in [1..2]', '[1..2]'],
+  PositionalParameters: ['f(a, 1)', 'a, 1'],
+  PositiveUnaryTests: ['a in (1, 2)', '1, 2'],
+  PositiveUnaryTest: ['a in [1, 2]', '[1, 2]'],
+  SimplePositiveUnaryTest: ['a in > 2', '> 2'],
 };
 
 describe('the node names of feelin the library relies on', () => {

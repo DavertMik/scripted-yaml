@@ -177,7 +177,7 @@ $tests:
 - **`$tests`**: `vars` in, `expect` out, as paths. Unlike the rules, each test is ONE line:
   `- { about: …, vars: { … }, expect: { … } }`. Run them with `scripted-yaml test <file>`.
   What must hold for EVERY input is a property: `holds!:` a formula that must be true; `for: all` tries every value
-  of the variables it reads. Write properties too, and read `properties.md` beside this skill first (`examples/card.yml`).
+  of the variables it reads. Write properties too, and read `properties.md` beside this skill first (`examples/card.yml`). For rules about the order of events (`$state`, `$actions`, `$invariants`), read `formal-specs.md` beside it.
 - **Style of the rules**: block YAML, one key per line. No `- { a: 1, b: 2 }` list items.
 
 ## `$import`: functions and data from other files

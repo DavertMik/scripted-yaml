@@ -16,6 +16,22 @@ export const FeelNode = {
   Type: 'Type',
   Name: 'Name',
   NamedParameter: 'NamedParameter',
+  ParenthesizedExpression: 'ParenthesizedExpression',
+  Disjunction: 'Disjunction',
+  Conjunction: 'Conjunction',
+  Comparison: 'Comparison',
+  ArithmeticExpression: 'ArithmeticExpression',
+  IfExpression: 'IfExpression',
+  FunctionDefinition: 'FunctionDefinition',
+  NumericLiteral: 'NumericLiteral',
+  StringLiteral: 'StringLiteral',
+  BooleanLiteral: 'BooleanLiteral',
+  List: 'List',
+  Interval: 'Interval',
+  PositionalParameters: 'PositionalParameters',
+  PositiveUnaryTests: 'PositiveUnaryTests',
+  PositiveUnaryTest: 'PositiveUnaryTest',
+  SimplePositiveUnaryTest: 'SimplePositiveUnaryTest',
 } as const;
 
 /** A name a formula reads: `prerequisites.local` is head `prerequisites`, path `[local]`. */
