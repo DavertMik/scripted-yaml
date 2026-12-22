@@ -113,6 +113,13 @@ describe('scripted-yaml export tla', () => {
     expect(read('Pay.cfg')).toContain('SPECIFICATION Spec');
   });
 
+  test('--out into a folder that does not exist yet creates it', () => {
+    const { code, read } = run('tla', example, '--out', 'specs/checkout.tla');
+    expect(code).toBe(0);
+    expect(read('specs/checkout.tla')).toStartWith('---- MODULE checkout ----');
+    expect(read('specs/checkout.cfg')).toContain('SPECIFICATION Spec');
+  });
+
   test('a wrong format or --out is a usage error; a file without $state fails', () => {
     expect(run('quint', example).err).toContain('does not know the format "quint"');
     expect([run(), run('tla'), run('tla', example, '--out', 'my-pay.tla'), run('tla', example, '--out', 'pay.txt')].map((result) => result.code)).toEqual([2, 2, 2, 2]);

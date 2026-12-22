@@ -66,3 +66,8 @@ With a property-based testing library, follow random lists of `model.actions` th
 `scripted-yaml export tla <file>` prints a TLA+ module; `--out name.tla` writes it and `name.cfg` for TLC. In
 code: `model.tla()`. If the user wants the export, avoid what it refuses: decimals, `/`, `null`, lists,
 `{{ }}`, and functions other than `not` and those of `$functions`.
+
+## In the pipeline
+
+`scripted-yaml test` exits with 1 when an invariant breaks: add it to the project's test script, and the
+test that follows the application to its own suite. `pipeline.md` beside this file shows both, and a TLC job.

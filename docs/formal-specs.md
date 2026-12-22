@@ -293,6 +293,28 @@ that starts with `EXTENDS checkout`.
 What cannot be exported is an error that names the line, in code an `ExportFailed`, and nothing is written.
 A name TLA+ keeps for itself, or that is used twice, gets a number: an action `Next` becomes `Next_2`.
 
+## In the test pipeline
+
+`scripted-yaml test` exits with 1 when an invariant breaks, as when an example or a property fails. Run it
+with the project's tests, so that a careless edit of the spec fails the build:
+
+```json
+"scripts": {
+  "test:rules": "scripted-yaml validate rules/*.yml && scripted-yaml test rules/*.yml",
+  "test": "npm run test:rules && node --test"
+}
+```
+
+The test that [follows the application](#checking-the-application) is part of the project's own suite and
+runs with it. To run TLC as well, export in the pipeline and run it on what was written:
+
+```yaml
+- run: npx scripted-yaml export tla rules/checkout.yml --out specs/checkout.tla
+- run: curl -sSLo tla2tools.jar https://github.com/tlaplus/tlaplus/releases/latest/download/tla2tools.jar
+- run: java -cp ../tla2tools.jar tlc2.TLC checkout
+  working-directory: specs
+```
+
 ## Limits
 
 - An action has no parameters. Write one action per case that matters (`pay_in_full`, `pay_part`).

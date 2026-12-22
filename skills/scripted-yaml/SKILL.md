@@ -1,6 +1,6 @@
 ---
 name: scripted-yaml
-description: Write and check scripted-yaml files - YAML with marked formulas (`key!:` in FEEL), `{{ }}` in text, application markers (`run!sh:`) and `$` keywords ($vars, $value, $functions, $import, $if, $each, $when, $schema, $dsl, $extends, $tests with examples and properties). Use when creating, editing, reviewing or debugging such a file (pipelines, shop rules, routers, UI descriptions, Markdown front matter), or when `scripted-yaml validate` reports a problem.
+description: Write and check scripted-yaml files - YAML with marked formulas (`key!:` in FEEL), `{{ }}` in text, application markers (`run!sh:`) and `$` keywords ($vars, $value, $functions, $import, $if, $each, $when, $schema, $dsl, $extends, $tests with examples and properties, formal specs with $state, $actions, $invariants and export to TLA+). Use when creating, editing, reviewing or debugging such a file (pipelines, shop rules, routers, UI descriptions, Markdown front matter), when `scripted-yaml validate` or `test` reports a problem, or when adding these checks to a test pipeline or CI.
 ---
 
 # scripted-yaml
@@ -177,7 +177,7 @@ $tests:
 - **`$tests`**: `vars` in, `expect` out, as paths. Unlike the rules, each test is ONE line:
   `- { about: …, vars: { … }, expect: { … } }`. Run them with `scripted-yaml test <file>`.
   What must hold for EVERY input is a property: `holds!:` a formula that must be true; `for: all` tries every value
-  of the variables it reads. Write properties too, and read `properties.md` beside this skill first (`examples/card.yml`). For rules about the order of events (`$state`, `$actions`, `$invariants`), read `formal-specs.md` beside it.
+  of the variables it reads. Write properties too, and read `properties.md` beside this skill first (`examples/card.yml`). For rules about the order of events (`$state`, `$actions`, `$invariants`), read `formal-specs.md` beside it. To run any of these in the project's tests or CI, read `pipeline.md` beside it.
 - **Style of the rules**: block YAML, one key per line. No `- { a: 1, b: 2 }` list items.
 
 ## `$import`: functions and data from other files

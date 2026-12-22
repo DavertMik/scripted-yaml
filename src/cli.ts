@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'node:fs';
-import { basename, extname, join } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { mdq } from 'mdq-cli';
 import { type Marker, type Problem, ScriptedYaml, ScriptedYamlError, TlaSpec } from './index.js';
@@ -198,6 +198,7 @@ class ExportCommand extends Command {
         return 0;
       }
       const config = args.out.replace(/\.tla$/, '.cfg');
+      mkdirSync(dirname(args.out), { recursive: true });
       writeFileSync(args.out, spec.module);
       writeFileSync(config, spec.config);
       console.log(`wrote    ${args.out}\nwrote    ${config}`);

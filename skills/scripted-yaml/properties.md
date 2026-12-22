@@ -106,3 +106,5 @@ FAIL     card-wrong.yml  A service that needs a sign-in asks for it first (4 cas
 Cases with fewer changes from the defaults are tried first, so the case shown is as small as any
 that fails, with what the checked keys hold in it. Decide which is wrong, the rule or the property.
 Fix it, then keep the case as an example: paste the line into `$tests` and write the right `expect`.
+
+To run the properties on every change, add `scripted-yaml test` to the project's test script: `pipeline.md`.
